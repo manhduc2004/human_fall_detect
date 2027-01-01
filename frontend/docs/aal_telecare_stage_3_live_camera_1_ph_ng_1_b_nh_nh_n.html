@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AAL Telecare — Stage 3 MVP: Camera thật, 1 Phòng, 1 Bệnh nhân</title>
+  <style>
+    /* =====================================================================
+       AAL TELECARE STAGE 3 — ZERO-CDN SELF-CONTAINED MEDICAL DESIGN SYSTEM
+       Palette: Light Slate Canvas #F4F7FA, White Cards, Medical Blue #0369A1
+       ===================================================================== */
+    :root {
+      --bg-canvas: #F4F7FA;
+      --bg-card: #FFFFFF;
+      --bg-sidebar: #0F172A;
+      --bg-sidebar-hover: #1E293B;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      --brand: #0369A1;
+      --brand-dark: #075985;
+      --brand-soft: #E0F2FE;
+
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --danger-border: #FECACA;
+
+      --warning: #D97706;
+      --warning-soft: #FFFBEB;
+      --warning-border: #FDE68A;
+
+      --verifying: #EA580C;
+      --verifying-soft: #FFF7ED;
+      --verifying-border: #FED7AA;
+
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --success-border: #A7F3D0;
+
+      --timeout: #7C3AED;
+      --timeout-soft: #F5F3FF;
+      --timeout-border: #DDD6FE;
+
+      --slate-soft: #F1F5F9;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .hidden { display: none !important; }
+
+    /* Animations */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.9); }
+    }
+    .pulse-dot { animation: pulseDot 1.6s infinite; }
+
+    @keyframes pulseRedBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); border-color: #DC2626; }
+      50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); border-color: #EF4444; }
+    }
+    .alert-card-pulse { animation: pulseRedBorder 1.8s infinite; }
+
+    /* Buttons */
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.05s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; }
+    .btn-brand { background: var(--brand); color: #fff; }
+    .btn-brand:hover { background: var(--brand-dark); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: #B91C1C; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-warning:hover { background: #B45309; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-slate { background: #334155; color: #fff; }
+    .btn-slate:hover { background: #1E293B; }
+    .btn-outline {
+      background: #fff;
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover { background: var(--slate-soft); }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .badge-demo { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+    .badge-online { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .badge-offline { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .badge-ws { background: var(--brand-soft); color: var(--brand-dark); border-color: #BAE6FD; }
+    .badge-normal { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .badge-candidate { background: var(--warning-soft); color: var(--warning); border-color: var(--warning-border); }
+    .badge-verifying { background: var(--verifying-soft); color: var(--verifying); border-color: var(--verifying-border); }
+    .badge-confirmed { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .badge-timeout { background: var(--timeout-soft); color: var(--timeout); border-color: var(--timeout-border); }
+    .badge-slate { background: var(--slate-soft); color: var(--text-secondary); border-color: var(--border-strong); }
+    .badge-blue { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+
+    /* Cards & Inputs */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-body { padding: 16px 18px; }
+    .input, .textarea, .select {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      color: var(--text-primary);
+      outline: none;
+    }
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(3, 105, 161, 0.14);
+    }
+    .textarea { resize: vertical; }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .sidebar {
+      width: 248px;
+      background: var(--bg-sidebar);
+      color: #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-brand {
+      padding: 18px 16px;
+      border-bottom: 1px solid #1E293B;
+    }
+    .sidebar-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.02em;
+    }
+    .sidebar-sub {
+      font-size: 11px;
+      color: #94A3B8;
+      margin-top: 4px;
+    }
+    .sidebar-nav {
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #CBD5E1;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: var(--bg-sidebar-hover); color: #fff; }
+    .nav-btn.active { background: var(--brand); color: #fff; font-weight: 700; }
+    .nav-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .nav-pill {
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--danger);
+      color: #fff;
+    }
+    .nav-pill-blue { background: #2563EB; }
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid #1E293B;
+      font-size: 11px;
+      color: #94A3B8;
+      line-height: 1.45;
+    }
+
+    .main-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .role-switch {
+      display: inline-flex;
+      background: var(--slate-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .role-switch button {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .role-switch button.active {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .content-area {
+      flex: 1;
+      padding: 18px 20px 84px 20px;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Monitor Grid: 62% Camera / 38% Alert Card */
+    .monitor-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.62fr) minmax(320px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .cam-frame-wrap {
+      position: relative;
+      background: #0F172A;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+    }
+    .cam-frame-wrap canvas,
+    .cam-frame-wrap video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .cam-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+    .cam-chip {
+      background: rgba(15, 23, 42, 0.78);
+      color: #F8FAFC;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cam-offline-layer {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.90);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 8px;
+    }
+    .cam-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Info Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      padding: 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+    .kpi-val { font-size: 26px; font-weight: 800; margin-top: 4px; color: var(--text-primary); }
+    .kpi-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; }
+
+    .info-pairs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .info-box {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .info-box-full { grid-column: 1 / -1; }
+    .info-k { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .info-v { font-size: 12.5px; color: var(--text-primary); font-weight: 700; margin-top: 2px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 14px;
+      background: #F8FAFC;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: top;
+    }
+    tr:hover td { background: #F8FAFC; }
+
+    /* Checklist */
+    .checklist-box {
+      background: #F0F9FF;
+      border: 1px solid #BAE6FD;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 6px;
+      cursor: pointer;
+    }
+    .checklist-item input { margin-top: 2px; }
+
+    /* Timeline Strip */
+    .timeline-strip {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+    .timeline-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #F8FAFC;
+      font-size: 12px;
+    }
+
+    /* Doctor 2-col layout */
+    .doc-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* Details / Accordion */
+    details.ai-explain {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #F8FAFC;
+      overflow: hidden;
+    }
+    details.ai-explain summary {
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    details.ai-explain summary:hover { background: #F1F5F9; }
+    .ai-explain-body {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #F4F7FA 0%, #E0F2FE 100%);
+    }
+    .login-card {
+      max-width: 820px;
+      width: 100%;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+    }
+    .login-left {
+      background: #0F172A;
+      color: #fff;
+      padding: 32px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .login-right { padding: 30px 28px; }
+    .seed-card {
+      width: 100%;
+      text-align: left;
+      padding: 13px 14px;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .seed-card:hover { border-color: var(--brand); background: #F0F9FF; }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    /* Collapsible QA Demo Strip */
+    .qa-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      width: calc(100% - 24px);
+      max-width: 1080px;
+      background: #0F172A;
+      color: #F8FAFC;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .qa-header {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1E293B;
+    }
+    .qa-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 80;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .modal-box {
+      background: #fff;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 500px;
+      padding: 20px;
+    }
+    .drawer-box {
+      background: #fff;
+      width: 100%;
+      max-width: 680px;
+      height: 100%;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Toasts */
+    #toast-container {
+      position: fixed;
+      top: 66px;
+      right: 16px;
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      width: calc(100% - 32px);
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #fff;
+      background: #0F172A;
+      border: 1px solid #334155;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .toast-danger { background: #991B1B; border-color: #DC2626; }
+    .toast-success { background: #065F46; border-color: #059669; }
+    .toast-warning { background: #92400E; border-color: #D97706; }
+
+    /* Medical Notice Footer */
+    .medical-notice {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      color: #78350F;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .monitor-layout, .doc-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .app-shell { flex-direction: column; }
+      .sidebar { width: 100%; }
+      .sidebar-nav { flex-direction: row; overflow-x: auto; padding: 8px 10px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .sidebar-footer { display: none; }
+      .login-card { grid-template-columns: 1fr; }
+      .info-pairs { grid-template-columns: 1fr; }
+      .content-area { padding: 14px 12px 92px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast-container"></div>
+  <div id="modal-root"></div>
+
+  <script>
+    // =========================================================================
+    // AAL TELECARE — STAGE 3 MVP: LIVE CAMERA, 1 ROOM, 1 BED, 1 PATIENT
+    // Strict mapping: CAM-P01-G01 -> ROOM-01 -> BED-01 -> PT-001
+    // Pure Vanilla JS + Canvas Live Simulation + Optional Webcam + localStorage
+    // =========================================================================
+
+    const STORAGE_KEY = 'aal_telecare_stage3_live_onepatient_v1';
+
+    const FIXED_MAPPING = {
+      camera_id: 'CAM-P01-G01',
+      room_id: 'ROOM-01',
+      bed_id: 'BED-01',
+      patient_id: 'PT-001',
+      location_5level: 'Tòa A · Tầng 3 · Khoa Lão khoa · Phòng 01 · Giường 01',
+      mapping_str: 'CAM-P01-G01 → ROOM-01 → BED-01 → PT-001'
+    };
+
+    const PATIENT_DEMO = {
+      patient_id: 'PT-001',
+      full_name: 'Nguyễn Minh An',
+      age: 76,
+      gender: 'Nam',
+      doctor_name: 'BS. Trần Đức Minh',
+      doctor_ext: '301',
+      nurse_name: 'ĐD. Phạm Phương Thảo',
+      nurse_ext: '204',
+      family_contact: 'Nguyễn Minh Quân (con trai)',
+      family_phone: '09xx.xxx.xxx',
+      fall_risk_score: 'Cao (Thang Morse demo: 65 điểm)',
+      medical_notes: 'Tăng huyết áp, thoái hóa khớp gối hai bên, hay chóng mặt khi đứng dậy đột ngột về đêm. Dữ liệu hoàn toàn giả lập phục vụ demo.',
+      care_notes: 'Hỗ trợ khung tập đi khi rời giường; khuyến nghị bật đèn ngủ dịu ban đêm và chuông gọi đầu giường.'
+    };
+
+    const ACCOUNTS = {
+      NURSE: {
+        role: 'NURSE',
+        roleLabel: 'Điều dưỡng',
+        username: 'dd.thao',
+        password: 'demo123',
+        name: 'ĐD. Phạm Phương Thảo',
+        ext: '204',
+        avatar: 'PT',
+        color: '#0369A1'
+      },
+      DOCTOR: {
+        role: 'DOCTOR',
+        roleLabel: 'Bác sĩ',
+        username: 'bs.minh',
+        password: 'demo123',
+        name: 'BS. Trần Đức Minh',
+        ext: '301',
+        avatar: 'TM',
+        color: '#1D4ED8'
+      }
+    };
+
+    const AI_STAGE1_META = {
+      NORMAL: { label: 'Đang giám sát', cls: 'badge-normal', dot: '#059669' },
+      RF_CANDIDATE: { label: 'Nghi ngờ', cls: 'badge-candidate', dot: '#D97706' },
+      VERIFYING: { label: 'Đang xác minh', cls: 'badge-verifying', dot: '#EA580C' },
+      FALL_CONFIRMED: { label: 'AI xác nhận ngã', cls: 'badge-confirmed', dot: '#DC2626' },
+      AI_TIMEOUT: { label: 'AI tạm gián đoạn (Timeout)', cls: 'badge-timeout', dot: '#7C3AED' }
+    };
+
+    const WORKFLOW_META = {
+      PENDING: { label: 'Chờ tiếp nhận', cls: 'badge-confirmed' },
+      ACKNOWLEDGED: { label: 'Đã tiếp nhận', cls: 'badge-blue' },
+      CONFIRMED_FALL: { label: 'Xác nhận ngã', cls: 'badge-verifying' },
+      FALSE_ALARM: { label: 'Báo nhầm', cls: 'badge-slate' },
+      ESCALATED: { label: 'Đã chuyển BS', cls: 'badge-candidate' },
+      DOCTOR_ORDERED: { label: 'Có y lệnh BS', cls: 'badge-blue' },
+      RESOLVED: { label: 'Đã đóng', cls: 'badge-normal' }
+    };
+
+    const FALSE_ALARM_REASONS = [
+      'Bệnh nhân tự nằm xuống / ngồi bệt có chủ đích',
+      'Cúi nhặt đồ hoặc thao tác sinh hoạt bình thường',
+      'Nhân viên y tế / người nhà đi ngang qua ROI',
+      'Nhiễu ánh sáng hoặc rung lắc góc quay',
+      'Lý do khác (ghi rõ bên dưới)'
+    ];
+
+    const SAFETY_CHECKLIST_ITEMS = [
+      { key: 'no_move', label: 'Chưa tự ý di chuyển mạnh bệnh nhân nếu chưa đánh giá an toàn' },
+      { key: 'check_vital', label: 'Kiểm tra ý thức, nhịp thở và dấu hiệu chấn thương nhìn thấy' },
+      { key: 'call_doctor', label: 'Gọi Bác sĩ chính (máy lẻ 301) nếu có bất thường hoặc nghi ngờ chấn thương' }
+    ];
+
+    // =========================================================================
+    // INLINE SVG ICONS (No external icon CDN needed)
+    // =========================================================================
+    const ICONS = {
+      home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>',
+      cam: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="15" height="10" rx="2"/><path d="M17 10l5-3v10l-5-3z"/></svg>',
+      bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+      user: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>',
+      history: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+      doc: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>'
+    };
+
+    // =========================================================================
+    // STATE & PERSISTENCE (localStorage mock backend)
+    // =========================================================================
+    function nowTimeStr() {
+      return new Date().toLocaleTimeString('vi-VN', { hour12: false });
+    }
+    function nowISO() { return new Date().toISOString(); }
+    function fmtTime(iso) {
+      try { return new Date(iso).toLocaleTimeString('vi-VN', { hour12: false }); } catch { return '--:--:--'; }
+    }
+    function fmtDateTime(iso) {
+      try {
+        const d = new Date(iso);
+        return `${d.toLocaleTimeString('vi-VN', { hour12: false })} · ${d.toLocaleDateString('vi-VN')}`;
+      } catch { return iso; }
+    }
+    function fmtStreamClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function createSeedState() {
+      const tYesterday = new Date(Date.now() - 19 * 3600 * 1000).toISOString();
+      const tYesterdayAck = new Date(Date.now() - 19 * 3600 * 1000 + 25000).toISOString();
+      const tYesterdayEsc = new Date(Date.now() - 19 * 3600 * 1000 + 120000).toISOString();
+      const tYesterdayOrd = new Date(Date.now() - 19 * 3600 * 1000 + 360000).toISOString();
+      const tYesterdayRes = new Date(Date.now() - 19 * 3600 * 1000 + 1200000).toISOString();
+
+      return {
+        authSession: {
+          isLoggedIn: false,
+          role: 'NURSE'
+        },
+        activeMenu: 'monitor',
+        soundEnabled: true,
+        privacySkeleton: false,
+        qaExpanded: true,
+        alertFilter: 'ALL',
+        cameraState: {
+          online: true,
+          wsStatus: 'CONNECTED', // CONNECTED | RECONNECTING
+          lastUpdate: nowTimeStr(),
+          stage1Status: 'NORMAL' // NORMAL | RF_CANDIDATE | VERIFYING | FALL_CONFIRMED | AI_TIMEOUT
+        },
+        activeIncidentId: null,
+        incidents: [
+          {
+            incident_id: 'INC-DEMO-001',
+            event_id: 'EVT-DEMO-001',
+            camera_id: FIXED_MAPPING.camera_id,
+            room_id: FIXED_MAPPING.room_id,
+            bed_id: FIXED_MAPPING.bed_id,
+            patient_id: FIXED_MAPPING.patient_id,
+            server_time: tYesterday,
+            stream_time: '04:12:08',
+            stage1_status: 'FALL_CONFIRMED',
+            stage2_status: 'DONE',
+            surface: 'Cạnh giường',
+            snapshot_data_url: null,
+            workflow_status: 'RESOLVED',
+            assigned_actor: ACCOUNTS.NURSE.name,
+            nurse_note: 'Bệnh nhân trượt nhẹ khi ngồi dậy lấy nước, tỉnh táo, không thấy vết rách da. Đã báo bác sĩ kiểm tra.',
+            false_alarm_reason: '',
+            checklist: { no_move: true, check_vital: true, call_doctor: true },
+            doctor_assessment: 'Ổn định, chưa ghi nhận dấu hiệu chấn thương cấp tính. Tiếp tục theo dõi sát ban đêm.',
+            doctor_order: 'Đo huyết áp và kiểm tra tri giác mỗi 2 giờ trong 12 giờ tới; hỗ trợ bệnh nhân khi rời giường.',
+            order_completed: true,
+            order_completed_note: 'Đã hoàn tất theo dõi ca đêm, huyết áp 125/78 mmHg ổn định.',
+            order_completed_at: tYesterdayRes,
+            history: [
+              { at: tYesterday, actor: 'Hệ thống AI', role: 'SYSTEM', action: 'Stage 1 xác nhận ngã', detail: 'Tạo sự cố duy nhất INC-DEMO-001 (EVT-DEMO-001). Chuyển Stage 2 phân tích bề mặt.' },
+              { at: tYesterday, actor: 'Hệ thống AI (Stage 2)', role: 'SYSTEM', action: 'Hoàn tất phân loại bề mặt', detail: 'Cập nhật surface = "Cạnh giường" vào cùng INC-DEMO-001.' },
+              { at: tYesterdayAck, actor: ACCOUNTS.NURSE.name, role: 'Điều dưỡng', action: 'Tiếp nhận cảnh báo', detail: 'PENDING → ACKNOWLEDGED' },
+              { at: tYesterdayEsc, actor: ACCOUNTS.NURSE.name, role: 'Điều dưỡng', action: 'Xác nhận ngã & chuyển Bác sĩ', detail: 'Gửi kèm ảnh snapshot và ghi chú quan sát ban đầu.' },
+              { at: tYesterdayOrd, actor: ACCOUNTS.DOCTOR.name, role: 'Bác sĩ', action: 'Gửi đánh giá & y lệnh', detail: 'Đo huyết áp và kiểm tra tri giác mỗi 2 giờ trong 12 giờ tới; hỗ trợ bệnh nhân khi rời giường.' },
+              { at: tYesterdayRes, actor: ACCOUNTS.NURSE.name, role: 'Điều dưỡng', action: 'Thực hiện y lệnh & đóng sự cố', detail: 'DOCTOR_ORDERED → RESOLVED' }
+            ]
+          }
+        ],
+        orders: [
+          {
+            order_id: 'ORD-DEMO-001',
+            incident_id: 'INC-DEMO-001',
+            doctor_name: ACCOUNTS.DOCTOR.name,
+            assessment: 'Ổn định, chưa ghi nhận dấu hiệu chấn thương cấp tính. Tiếp tục theo dõi sát ban đêm.',
+            content: 'Đo huyết áp và kiểm tra tri giác mỗi 2 giờ trong 12 giờ tới; hỗ trợ bệnh nhân khi rời giường.',
+            created_at: tYesterdayOrd,
+            completed: true,
+            completed_by: ACCOUNTS.NURSE.name,
+            completed_at: tYesterdayRes,
+            note: 'Đã hoàn tất theo dõi ca đêm, huyết áp 125/78 mmHg ổn định.'
+          }
+        ],
+        auditLogs: [
+          { at: tYesterdayRes, actor: ACCOUNTS.NURSE.name, role: 'Điều dưỡng', action: 'Đóng sự cố INC-DEMO-001', detail: 'Hoàn tất quy trình mẫu (dữ liệu seed).' },
+          { at: nowISO(), actor: 'Hệ thống', role: 'SYSTEM', action: 'Khởi tạo luồng giám sát live', detail: `Mapping cố định ${FIXED_MAPPING.mapping_str}. Trạng thái ban đầu: Đang giám sát.` }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createSeedState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.incidents)) return createSeedState();
+        return parsed;
+      } catch {
+        return createSeedState();
+      }
+    }
+
+    let state = loadState();
+
+    // Runtime-only variables
+    let streamSeconds = 0;
+    let simTimers = [];
+    let webcamStream = null;
+    let usingWebcam = false;
+    let poseMode = 'WALK'; // WALK | SIT | FALL_TRANSITION | FALLEN
+    let poseProgress = 0;
+    let lastAnimTs = performance.now();
+    let audioCtx = null;
+    let loginError = '';
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('localStorage save error:', e);
+      }
+    }
+
+    function clearSimTimers() {
+      simTimers.forEach(t => clearTimeout(t));
+      simTimers = [];
+    }
+
+    function logAudit(actor, role, action, detail) {
+      state.auditLogs.unshift({ at: nowISO(), actor, role, action, detail });
+      if (state.auditLogs.length > 80) state.auditLogs.pop();
+    }
+
+    function getActiveIncident() {
+      if (!state.activeIncidentId) return null;
+      return state.incidents.find(i => i.incident_id === state.activeIncidentId) || null;
+    }
+
+    function getIncidentById(id) {
+      return state.incidents.find(i => i.incident_id === id) || null;
+    }
+
+    // Audio Beep (Web Audio API)
+    function playBeep(urgent = true) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const freqs = urgent ? [880, 1046] : [660];
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.12);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.13);
+        });
+      } catch {
+        // Ignore browser autoplay restrictions
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const cls = type === 'danger' ? 'toast-danger' : type === 'success' ? 'toast-success' : type === 'warning' ? 'toast-warning' : '';
+      const el = document.createElement('div');
+      el.className = `toast ${cls}`;
+      el.innerHTML = `<span>${type === 'danger' ? '⚠' : type === 'success' ? '✓' : type === 'warning' ? '!' : 'ℹ'}</span><div>${msg}</div>`;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3600);
+    }
+
+    // =========================================================================
+    // CANVAS LIVE ROOM SIMULATION + OPTIONAL WEBCAM
+    // =========================================================================
+    function drawLiveRoomCanvas(canvas, ts) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const isPrivacy = state.privacySkeleton;
+      const stage1 = state.cameraState.stage1Status;
+      const skelColor = stage1 === 'FALL_CONFIRMED' ? '#EF4444'
+        : stage1 === 'VERIFYING' ? '#F97316'
+        : stage1 === 'RF_CANDIDATE' ? '#F59E0B'
+        : stage1 === 'AI_TIMEOUT' ? '#A78BFA'
+        : '#10B981';
+
+      if (isPrivacy) {
+        // Privacy Skeleton Mode: dark clean background, no room photo
+        ctx.fillStyle = '#090D16';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = 0; y < h; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      } else {
+        // Clean hospital room simulation
+        const wall = ctx.createLinearGradient(0, 0, 0, h * 0.58);
+        wall.addColorStop(0, '#E2E8F0');
+        wall.addColorStop(1, '#CBD5E1');
+        ctx.fillStyle = wall;
+        ctx.fillRect(0, 0, w, h * 0.58);
+
+        // Tile floor
+        ctx.fillStyle = '#F1F5F9';
+        ctx.fillRect(0, h * 0.58, w, h * 0.42);
+        ctx.strokeStyle = '#CBD5E1';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, h * 0.58); ctx.lineTo(x - (w / 2 - x) * 0.28, h); ctx.stroke();
+        }
+        for (let y = h * 0.58; y < h; y += 36) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Window on back wall
+        ctx.fillStyle = '#E0F2FE';
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 2;
+        ctx.fillRect(w * 0.58, 36, 150, 96);
+        ctx.strokeRect(w * 0.58, 36, 150, 96);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.58 + 75, 36); ctx.lineTo(w * 0.58 + 75, 132);
+        ctx.moveTo(w * 0.58, 84); ctx.lineTo(w * 0.58 + 150, 84);
+        ctx.stroke();
+
+        // Hospital Bed on left
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillRect(36, h * 0.42, 188, 92);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(44, h * 0.45, 172, 62);
+        // Blanket
+        ctx.fillStyle = '#BAE6FD';
+        ctx.fillRect(104, h * 0.45, 112, 62);
+        // Pillow
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(50, h * 0.47, 44, 30);
+        // Bed rails
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(42, h * 0.44, 176, 66);
+      }
+
+      // ROI Detection Zone Box
+      ctx.save();
+      ctx.strokeStyle = isPrivacy ? 'rgba(56,189,248,0.55)' : 'rgba(3,105,161,0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.strokeRect(24, h * 0.34, w - 48, h * 0.60);
+      ctx.setLineDash([]);
+      ctx.fillStyle = isPrivacy ? 'rgba(56,189,248,0.9)' : 'rgba(3,105,161,0.9)';
+      ctx.font = '600 11px -apple-system, sans-serif';
+      ctx.fillText('ROI giám sát: ROOM-01 / BED-01 (PT-001)', 32, h * 0.34 - 7);
+      ctx.restore();
+
+      // Human Pose Skeleton Animation
+      const tSec = ts / 1000;
+      let pts;
+      if (poseMode === 'WALK') {
+        const sway = Math.sin(tSec * 1.1) * 42;
+        const bob = Math.abs(Math.sin(tSec * 2.2)) * 4;
+        const cx = w * 0.56 + sway;
+        const footY = h * 0.84;
+        pts = {
+          head: [cx, footY - 122 - bob],
+          neck: [cx, footY - 98 - bob],
+          shL: [cx - 18, footY - 92 - bob],
+          shR: [cx + 18, footY - 92 - bob],
+          elL: [cx - 26 + Math.sin(tSec * 2.2) * 8, footY - 64 - bob],
+          elR: [cx + 26 - Math.sin(tSec * 2.2) * 8, footY - 64 - bob],
+          hip: [cx, footY - 52 - bob],
+          knL: [cx - 12 + Math.sin(tSec * 2.2) * 10, footY - 26],
+          knR: [cx + 12 - Math.sin(tSec * 2.2) * 10, footY - 26],
+          anL: [cx - 14 + Math.sin(tSec * 2.2) * 12, footY],
+          anR: [cx + 14 - Math.sin(tSec * 2.2) * 12, footY]
+        };
+      } else {
+        // Falling or Fallen
+        if (poseMode === 'FALL_TRANSITION') {
+          poseProgress = Math.min(1, poseProgress + 0.035);
+          if (poseProgress >= 1) poseMode = 'FALLEN';
+        } else if (poseMode === 'FALLEN') {
+          poseProgress = 1;
+        }
+        const angle = poseProgress * (Math.PI / 2.08);
+        const px = w * 0.54;
+        const py = h * 0.85;
+        const rot = (dx, dy) => [
+          px + dx * Math.cos(angle) - dy * Math.sin(angle),
+          py + dx * Math.sin(angle) + dy * Math.cos(angle)
+        ];
+        pts = {
+          head: rot(0, -124),
+          neck: rot(0, -98),
+          shL: rot(-18, -92),
+          shR: rot(18, -92),
+          elL: rot(-30, -64),
+          elR: rot(32, -62),
+          hip: rot(0, -52),
+          knL: rot(-12, -26),
+          knR: rot(12, -26),
+          anL: rot(-14, 0),
+          anR: rot(14, 0)
+        };
+      }
+
+      // Draw bounding box around skeleton
+      const all = Object.values(pts);
+      const minX = Math.min(...all.map(p => p[0])) - 20;
+      const maxX = Math.max(...all.map(p => p[0])) + 20;
+      const minY = Math.min(...all.map(p => p[1])) - 20;
+      const maxY = Math.max(...all.map(p => p[1])) + 14;
+
+      ctx.strokeStyle = skelColor;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash(stage1 === 'RF_CANDIDATE' || stage1 === 'VERIFYING' ? [6, 4] : []);
+      ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+      ctx.setLineDash([]);
+
+      const meta = AI_STAGE1_META[stage1] || AI_STAGE1_META.NORMAL;
+      ctx.font = '700 11px -apple-system, sans-serif';
+      const tw = ctx.measureText(meta.label).width + 14;
+      ctx.fillStyle = skelColor;
+      ctx.fillRect(minX, Math.max(8, minY - 22), tw, 20);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(meta.label, minX + 7, Math.max(22, minY - 8));
+
+      // Draw bones
+      const bones = [
+        ['head', 'neck'], ['neck', 'shL'], ['neck', 'shR'],
+        ['shL', 'elL'], ['shR', 'elR'],
+        ['neck', 'hip'], ['hip', 'knL'], ['hip', 'knR'],
+        ['knL', 'anL'], ['knR', 'anR']
+      ];
+      ctx.strokeStyle = skelColor;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      bones.forEach(([a, b]) => {
+        ctx.beginPath(); ctx.moveTo(pts[a][0], pts[a][1]); ctx.lineTo(pts[b][0], pts[b][1]); ctx.stroke();
+      });
+      all.forEach(([x, y], i) => {
+        ctx.beginPath();
+        ctx.arc(x, y, i === 0 ? 12 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = i === 0 ? '#FFFFFF' : skelColor;
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = skelColor;
+        ctx.stroke();
+      });
+    }
+
+    function captureSnapshot() {
+      if (usingWebcam) {
+        const video = document.getElementById('live-webcam');
+        if (video && video.videoWidth > 0) {
+          const off = document.createElement('canvas');
+          off.width = 640; off.height = 360;
+          off.getContext('2d').drawImage(video, 0, 0, off.width, off.height);
+          return off.toDataURL('image/png');
+        }
+      }
+      const canvas = document.getElementById('live-canvas');
+      if (canvas) {
+        try { return canvas.toDataURL('image/png'); } catch {}
+      }
+      const off = document.createElement('canvas');
+      off.width = 640; off.height = 360;
+      drawLiveRoomCanvas(off, performance.now());
+      return off.toDataURL('image/png');
+    }
+
+    async function toggleWebcam() {
+      if (usingWebcam) {
+        stopWebcam();
+        showToast('Đã tắt Webcam thật, quay lại mô phỏng Canvas live.', 'info');
+        render();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Trình duyệt không hỗ trợ Webcam — giữ chế độ mô phỏng Canvas.', 'warning');
+        return;
+      }
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        usingWebcam = true;
+        showToast('Đã bật Webcam thật cho khung CAMERA LIVE.', 'success');
+        render();
+        const vid = document.getElementById('live-webcam');
+        if (vid) vid.srcObject = webcamStream;
+      } catch {
+        usingWebcam = false;
+        showToast('Không có quyền hoặc không tìm thấy Webcam — quay lại Canvas mô phỏng.', 'warning');
+        render();
+      }
+    }
+
+    function stopWebcam() {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+      }
+      usingWebcam = false;
+    }
+
+    // =========================================================================
+    // QA SIMULATION ACTIONS (Stage 1 -> Stage 2 Async, ADL, Duplicate, Offline, Timeouts)
+    // =========================================================================
+    function createFallIncident(eventId, stage2ShouldTimeout = false) {
+      // Idempotency check
+      const existing = state.incidents.find(i => i.event_id === eventId);
+      if (existing) {
+        logAudit('Hệ thống AI', 'SYSTEM', 'Chặn sự kiện trùng (Idempotent)', `event_id ${eventId} đã tồn tại ở ${existing.incident_id}, không tạo mới.`);
+        saveState();
+        showToast(`Đã chặn sự kiện trùng <strong>${eventId}</strong> (đã gắn với ${existing.incident_id}).`, 'warning');
+        render();
+        return;
+      }
+
+      const incId = 'INC-' + String(Math.floor(100000 + Math.random() * 900000));
+      const snap = captureSnapshot();
+      const created = nowISO();
+      const inc = {
+        incident_id: incId,
+        event_id: eventId,
+        camera_id: FIXED_MAPPING.camera_id,
+        room_id: FIXED_MAPPING.room_id,
+        bed_id: FIXED_MAPPING.bed_id,
+        patient_id: FIXED_MAPPING.patient_id,
+        server_time: created,
+        stream_time: fmtStreamClock(streamSeconds),
+        stage1_status: 'FALL_CONFIRMED',
+        stage2_status: 'ANALYZING',
+        surface: null,
+        snapshot_data_url: snap,
+        workflow_status: 'PENDING',
+        assigned_actor: ACCOUNTS.NURSE.name,
+        nurse_note: '',
+        false_alarm_reason: '',
+        checklist: { no_move: false, check_vital: false, call_doctor: false },
+        doctor_assessment: '',
+        doctor_order: '',
+        order_completed: false,
+        order_completed_note: '',
+        order_completed_at: null,
+        history: [
+          { at: created, actor: 'Hệ thống AI (Stage 1)', role: 'SYSTEM', action: 'AI xác nhận ngã', detail: `Tạo duy nhất ${incId} (${eventId}). Gọi Stage 2 Florence-2 phân tích bề mặt...` }
+        ]
+      };
+
+      state.incidents.unshift(inc);
+      state.activeIncidentId = incId;
+      state.cameraState.stage1Status = 'FALL_CONFIRMED';
+      state.cameraState.lastUpdate = nowTimeStr();
+      logAudit('Hệ thống AI (Stage 1)', 'SYSTEM', 'Tạo cảnh báo ngã mới', `${incId} (${eventId}) — Chờ Stage 2 phân tích bề mặt.`);
+      saveState();
+      playBeep(true);
+      showToast(`Cảnh báo đỏ: <strong>${FIXED_MAPPING.patient_id} ${PATIENT_DEMO.full_name}</strong> — Đang phân tích bề mặt...`, 'danger');
+      render();
+
+      // Async Stage 2 Florence-2 update into THE SAME incident_id
+      const t2 = setTimeout(() => {
+        const target = getIncidentById(incId);
+        if (!target) return;
+        if (stage2ShouldTimeout) {
+          target.stage2_status = 'TIMEOUT';
+          target.surface = 'Chưa xác định (Stage 2 timeout)';
+          target.history.push({
+            at: nowISO(),
+            actor: 'Hệ thống AI (Stage 2)',
+            role: 'SYSTEM',
+            action: 'Stage 2 quá hạn (Timeout)',
+            detail: 'Không nhận được kết quả bề mặt sau 2.5s. Cập nhật vào cùng incident để Điều dưỡng tiếp tục xác minh.'
+          });
+          logAudit('Hệ thống AI (Stage 2)', 'SYSTEM', 'Stage 2 Timeout', `${incId}: surface = Chưa xác định (Stage 2 timeout).`);
+          showToast(`Stage 2 timeout trên ${incId} — Điều dưỡng vẫn có thể xác minh bình thường.`, 'warning');
+        } else {
+          const surfaces = ['Sàn gạch', 'Cạnh giường'];
+          const picked = surfaces[Math.floor(Math.random() * surfaces.length)];
+          target.stage2_status = 'DONE';
+          target.surface = picked;
+          target.history.push({
+            at: nowISO(),
+            actor: 'Hệ thống AI (Stage 2)',
+            role: 'SYSTEM',
+            action: 'Hoàn tất phân loại bề mặt',
+            detail: `Cập nhật cùng ${incId}: bề mặt = "${picked}".`
+          });
+          logAudit('Hệ thống AI (Stage 2)', 'SYSTEM', 'Cập nhật bề mặt Stage 2', `${incId}: surface = ${picked}.`);
+          showToast(`Stage 2 hoàn tất: <strong>${picked}</strong> (đã cập nhật vào ${incId}).`, 'info');
+        }
+        saveState();
+        render();
+      }, 2500);
+      simTimers.push(t2);
+    }
+
+    function simFall(stage2Timeout = false) {
+      if (!state.cameraState.online) {
+        showToast('Camera đang OFFLINE — vui lòng kết nối lại trước khi mô phỏng ngã.', 'warning');
+        return;
+      }
+      clearSimTimers();
+      state.activeMenu = state.authSession.role === 'NURSE' ? 'monitor' : state.activeMenu;
+      poseMode = 'FALL_TRANSITION';
+      poseProgress = 0;
+      state.cameraState.stage1Status = 'RF_CANDIDATE';
+      state.cameraState.lastUpdate = nowTimeStr();
+      saveState();
+      showToast('Stage 1: Phát hiện nghi ngờ (RF Candidate)...', 'warning');
+      render();
+
+      simTimers.push(setTimeout(() => {
+        state.cameraState.stage1Status = 'VERIFYING';
+        state.cameraState.lastUpdate = nowTimeStr();
+        logAudit('Hệ thống AI (Stage 1)', 'SYSTEM', 'Đang xác minh InactivityGate', 'Chuyển RF_CANDIDATE → VERIFYING.');
+        saveState();
+        render();
+      }, 900));
+
+      simTimers.push(setTimeout(() => {
+        const evtId = 'EVT-' + Date.now().toString().slice(-6);
+        createFallIncident(evtId, stage2Timeout);
+      }, 2000));
+    }
+
+    function simADL() {
+      if (!state.cameraState.online) {
+        showToast('Camera đang OFFLINE.', 'warning');
+        return;
+      }
+      clearSimTimers();
+      poseMode = 'WALK';
+      state.cameraState.stage1Status = 'RF_CANDIDATE';
+      state.cameraState.lastUpdate = nowTimeStr();
+      logAudit('Hệ thống AI (Stage 1)', 'SYSTEM', 'Mô phỏng ADL', 'Lên Nghi ngờ tạm thời — đang kiểm tra...');
+      saveState();
+      showToast('ADL: Tạm lên Nghi ngờ trong 2 giây (không phải ngã)...', 'warning');
+      render();
+
+      simTimers.push(setTimeout(() => {
+        state.cameraState.stage1Status = 'NORMAL';
+        state.cameraState.lastUpdate = nowTimeStr();
+        logAudit('Hệ thống AI (Stage 1)', 'SYSTEM', 'Kết thúc ADL', 'Trở về Đang giám sát, không tạo incident.');
+        saveState();
+        showToast('ADL: Không xác nhận ngã — trở lại Đang giám sát (0 incident mới).', 'success');
+        render();
+      }, 2000));
+    }
+
+    function simDuplicateEvent() {
+      const target = getActiveIncident() || state.incidents[0];
+      if (!target) {
+        showToast('Chưa có event_id nào để kiểm thử trùng.', 'warning');
+        return;
+      }
+      createFallIncident(target.event_id, false);
+    }
+
+    function simToggleCameraOffline() {
+      clearSimTimers();
+      if (state.cameraState.online) {
+        state.cameraState.online = false;
+        state.cameraState.wsStatus = 'RECONNECTING';
+        logAudit('Hệ thống', 'SYSTEM', 'Camera mất tín hiệu', `${FIXED_MAPPING.camera_id} chuyển OFFLINE. WebSocket đang kết nối lại...`);
+        saveState();
+        showToast(`Mất tín hiệu camera ${FIXED_MAPPING.camera_id}.`, 'danger');
+      } else {
+        state.cameraState.online = true;
+        state.cameraState.wsStatus = 'CONNECTED';
+        state.cameraState.lastUpdate = nowTimeStr();
+        logAudit('Hệ thống', 'SYSTEM', 'Camera kết nối lại', `${FIXED_MAPPING.camera_id} đã ONLINE trở lại. WebSocket đã kết nối.`);
+        saveState();
+        showToast(`Camera ${FIXED_MAPPING.camera_id} đã kết nối lại (ONLINE · LIVE).`, 'success');
+      }
+      render();
+    }
+
+    function simStage1Timeout() {
+      clearSimTimers();
+      state.cameraState.stage1Status = 'AI_TIMEOUT';
+      state.cameraState.lastUpdate = nowTimeStr();
+      logAudit('Hệ thống AI', 'SYSTEM', 'AI Stage 1 Timeout', 'Không nhận được phản hồi suy luận từ Stage 1.');
+      saveState();
+      showToast('AI tạm gián đoạn (Timeout) — cần kiểm tra trực tiếp người bệnh.', 'warning');
+      render();
+    }
+
+    function simRecoverNormal() {
+      clearSimTimers();
+      poseMode = 'WALK';
+      state.cameraState.online = true;
+      state.cameraState.wsStatus = 'CONNECTED';
+      state.cameraState.stage1Status = 'NORMAL';
+      state.cameraState.lastUpdate = nowTimeStr();
+      saveState();
+      render();
+    }
+
+    // =========================================================================
+    // AUTH & RBAC ACTIONS
+    // =========================================================================
+    function handleLogin(role) {
+      state.authSession = { isLoggedIn: true, role };
+      state.activeMenu = role === 'NURSE' ? 'monitor' : 'doc_queue';
+      loginError = '';
+      logAudit(ACCOUNTS[role].name, ACCOUNTS[role].roleLabel, 'Đăng nhập', 'Vào hệ thống Stage 3 MVP.');
+      saveState();
+      showToast(`Xin chào ${ACCOUNTS[role].name} (${ACCOUNTS[role].roleLabel})`, 'success');
+      render();
+    }
+
+    function submitManualLogin(e) {
+      e.preventDefault();
+      const u = (document.getElementById('login-user')?.value || '').trim();
+      const p = (document.getElementById('login-pass')?.value || '').trim();
+      if (u === ACCOUNTS.NURSE.username && p === ACCOUNTS.NURSE.password) return handleLogin('NURSE');
+      if (u === ACCOUNTS.DOCTOR.username && p === ACCOUNTS.DOCTOR.password) return handleLogin('DOCTOR');
+      loginError = 'Sai tài khoản hoặc mật khẩu. Dùng dd.thao / demo123 hoặc bs.minh / demo123.';
+      render();
+    }
+
+    function switchRole(targetRole) {
+      if (state.authSession.role === targetRole) return;
+      state.authSession.role = targetRole;
+      state.activeMenu = targetRole === 'NURSE' ? 'monitor' : 'doc_queue';
+      logAudit(ACCOUNTS[targetRole].name, ACCOUNTS[targetRole].roleLabel, 'Chuyển vai trò demo', `Chuyển nhanh sang ${ACCOUNTS[targetRole].roleLabel}.`);
+      saveState();
+      showToast(`Đã chuyển sang vai trò ${ACCOUNTS[targetRole].roleLabel}.`, 'info');
+      render();
+    }
+
+    function logout() {
+      stopWebcam();
+      state.authSession.isLoggedIn = false;
+      saveState();
+      render();
+    }
+
+    function setMenu(id) {
+      state.activeMenu = id;
+      saveState();
+      render();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      if (state.soundEnabled) playBeep(false);
+      showToast(state.soundEnabled ? 'Đã bật âm báo.' : 'Đã tắt tiếng — KHÔNG xác nhận sự cố.', state.soundEnabled ? 'success' : 'warning');
+      render();
+    }
+
+    function togglePrivacy() {
+      state.privacySkeleton = !state.privacySkeleton;
+      saveState();
+      render();
+    }
+
+    // =========================================================================
+    // WORKFLOW MUTATIONS (RBAC enforced)
+    // =========================================================================
+    function addHistory(inc, actor, role, action, detail) {
+      inc.history.push({ at: nowISO(), actor, role, action, detail });
+    }
+
+    function nurseAck(id) {
+      if (state.authSession.role !== 'NURSE') return showToast('Chỉ Điều dưỡng được tiếp nhận cảnh báo.', 'warning');
+      const inc = getIncidentById(id);
+      if (!inc || inc.workflow_status !== 'PENDING') return;
+      inc.workflow_status = 'ACKNOWLEDGED';
+      inc.assigned_actor = ACCOUNTS.NURSE.name;
+      addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Tiếp nhận cảnh báo', 'PENDING → ACKNOWLEDGED');
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Tiếp nhận', `${inc.incident_id}`);
+      saveState();
+      showToast(`Đã tiếp nhận sự cố ${inc.incident_id}.`, 'success');
+      render();
+    }
+
+    function toggleChecklist(id, key, checked) {
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      inc.checklist = inc.checklist || {};
+      inc.checklist[key] = checked;
+      saveState();
+    }
+
+    function nurseConfirmFall(id) {
+      if (state.authSession.role !== 'NURSE') return showToast('Chỉ Điều dưỡng được xác nhận ngã.', 'warning');
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      const noteEl = document.getElementById(`note-${id}`);
+      if (noteEl) inc.nurse_note = noteEl.value.trim();
+      inc.workflow_status = 'CONFIRMED_FALL';
+      addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Xác nhận ngã thực tế', inc.nurse_note || 'Đã kiểm tra trực tiếp và xác nhận ngã.');
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Xác nhận ngã', `${inc.incident_id}`);
+      saveState();
+      showToast(`Đã xác nhận ngã thực tế cho ${inc.incident_id}.`, 'warning');
+      render();
+    }
+
+    function openFalseAlarmModal(id) {
+      if (state.authSession.role !== 'NURSE') return showToast('Chỉ Điều dưỡng được báo nhầm.', 'warning');
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      document.getElementById('modal-root').innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal-box">
+            <h3 style="margin:0;font-size:17px;">Báo nhầm cảnh báo (${inc.incident_id})</h3>
+            <p style="margin:6px 0 12px;font-size:12px;color:var(--text-secondary);">Bắt buộc chọn hoặc nhập lý do để lưu vào lịch sử kiểm toán.</p>
+            <label style="font-size:12px;font-weight:700;">Lý do báo nhầm *</label>
+            <select id="fa-select" class="select" style="margin-top:4px;margin-bottom:10px;">
+              <option value="">— Chọn lý do —</option>
+              ${FALSE_ALARM_REASONS.map(r => `<option value="${r}">${r}</option>`).join('')}
+            </select>
+            <label style="font-size:12px;font-weight:700;">Ghi chú bổ sung</label>
+            <textarea id="fa-note" class="textarea" rows="3" placeholder="Mô tả thêm..." style="margin-top:4px;"></textarea>
+            <p id="fa-err" class="hidden" style="color:var(--danger);font-size:12px;font-weight:600;margin:8px 0 0;">Vui lòng chọn hoặc nhập lý do báo nhầm.</p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+              <button class="btn btn-slate" onclick="submitFalseAlarm('${inc.incident_id}')">Xác nhận báo nhầm</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function submitFalseAlarm(id) {
+      const sel = document.getElementById('fa-select')?.value || '';
+      const note = (document.getElementById('fa-note')?.value || '').trim();
+      const reason = sel && note ? `${sel} — ${note}` : (sel || note);
+      if (!reason) {
+        document.getElementById('fa-err')?.classList.remove('hidden');
+        return;
+      }
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      inc.workflow_status = 'FALSE_ALARM';
+      inc.false_alarm_reason = reason;
+      addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Đánh dấu báo nhầm', `Lý do: ${reason}`);
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Báo nhầm', `${inc.incident_id}: ${reason}`);
+      if (state.activeIncidentId === id) {
+        state.activeIncidentId = null;
+        state.cameraState.stage1Status = 'NORMAL';
+        poseMode = 'WALK';
+      }
+      saveState();
+      closeModal();
+      showToast(`Đã đánh dấu báo nhầm cho ${inc.incident_id}.`, 'info');
+      render();
+    }
+
+    function nurseEscalate(id) {
+      if (state.authSession.role !== 'NURSE') return showToast('Chỉ Điều dưỡng được chuyển ca.', 'warning');
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      const noteEl = document.getElementById(`note-${id}`);
+      if (noteEl && noteEl.value.trim()) inc.nurse_note = noteEl.value.trim();
+      inc.workflow_status = 'ESCALATED';
+      addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Chuyển Bác sĩ', inc.nurse_note || 'Chuyển kèm ảnh snapshot và kết quả Stage 1–2 để bác sĩ đánh giá.');
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Chuyển Bác sĩ', `${inc.incident_id} → ${PATIENT_DEMO.doctor_name}`);
+      saveState();
+      showToast(`Đã chuyển ca ${inc.incident_id} cho ${PATIENT_DEMO.doctor_name}.`, 'warning');
+      render();
+    }
+
+    function doctorSubmitOrder(id, assessElId, orderElId) {
+      if (state.authSession.role !== 'DOCTOR') return showToast('Chỉ Bác sĩ mới được nhập đánh giá / y lệnh.', 'danger');
+      const assessment = (document.getElementById(assessElId)?.value || '').trim();
+      const orderText = (document.getElementById(orderElId)?.value || '').trim();
+      if (!assessment && !orderText) return showToast('Vui lòng nhập đánh giá lâm sàng hoặc y lệnh.', 'warning');
+
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      inc.doctor_assessment = assessment;
+      inc.doctor_order = orderText;
+      inc.workflow_status = 'DOCTOR_ORDERED';
+      inc.order_completed = false;
+      const ordObj = {
+        order_id: 'ORD-' + Date.now().toString().slice(-5),
+        incident_id: inc.incident_id,
+        doctor_name: ACCOUNTS.DOCTOR.name,
+        assessment,
+        content: orderText || assessment,
+        created_at: nowISO(),
+        completed: false,
+        completed_by: null,
+        completed_at: null,
+        note: ''
+      };
+      state.orders.unshift(ordObj);
+      addHistory(inc, ACCOUNTS.DOCTOR.name, 'Bác sĩ', 'Gửi đánh giá & y lệnh', orderText || assessment);
+      logAudit(ACCOUNTS.DOCTOR.name, 'Bác sĩ', 'Ban hành y lệnh', `${inc.incident_id}: ${ordObj.content}`);
+      saveState();
+      showToast(`Đã gửi đánh giá / y lệnh về cho Điều dưỡng (${inc.incident_id}).`, 'success');
+      render();
+    }
+
+    function nurseCompleteOrder(orderId, incId) {
+      if (state.authSession.role !== 'NURSE') return;
+      const ord = state.orders.find(o => o.order_id === orderId);
+      const inc = getIncidentById(incId);
+      const note = (document.getElementById(`ord-note-${orderId}`)?.value || '').trim() || 'Đã thực hiện đầy đủ theo y lệnh bác sĩ.';
+      if (ord) {
+        ord.completed = true;
+        ord.completed_by = ACCOUNTS.NURSE.name;
+        ord.completed_at = nowISO();
+        ord.note = note;
+      }
+      if (inc) {
+        inc.order_completed = true;
+        inc.order_completed_note = note;
+        inc.order_completed_at = nowISO();
+        addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Đã thực hiện y lệnh', note);
+      }
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Hoàn thành y lệnh', `${orderId} (${incId})`);
+      saveState();
+      showToast('Đã đánh dấu ĐÃ THỰC HIỆN y lệnh.', 'success');
+      render();
+    }
+
+    function nurseResolve(id) {
+      if (state.authSession.role !== 'NURSE') return;
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      inc.workflow_status = 'RESOLVED';
+      addHistory(inc, ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Hoàn tất / Đóng sự cố', 'Đã hoàn tất quy trình xử lý và bàn giao.');
+      logAudit(ACCOUNTS.NURSE.name, 'Điều dưỡng', 'Đóng sự cố', `${inc.incident_id}`);
+      if (state.activeIncidentId === id) {
+        state.activeIncidentId = null;
+        state.cameraState.stage1Status = 'NORMAL';
+        poseMode = 'WALK';
+      }
+      saveState();
+      showToast(`Đã đóng sự cố ${inc.incident_id}.`, 'success');
+      render();
+    }
+
+    function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+    function confirmResetDemo() {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal-box">
+            <h3 style="margin:0;font-size:17px;">Đặt lại dữ liệu demo?</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin:8px 0 16px;">Toàn bộ sự cố, y lệnh và nhật ký kiểm tra mới sẽ bị xóa để quay về trạng thái seed ban đầu (1 sự cố lịch sử INC-DEMO-001, camera ONLINE · Đang giám sát).</p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+              <button class="btn btn-danger" onclick="executeResetDemo()">Xác nhận đặt lại</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function executeResetDemo() {
+      clearSimTimers();
+      stopWebcam();
+      localStorage.removeItem(STORAGE_KEY);
+      state = createSeedState();
+      state.authSession.isLoggedIn = true;
+      poseMode = 'WALK';
+      saveState();
+      closeModal();
+      showToast('Đã đặt lại dữ liệu demo về ban đầu.', 'success');
+      render();
+    }
+
+    function openIncidentDrawer(id) {
+      const inc = getIncidentById(id);
+      if (!inc) return;
+      const aiMeta = AI_STAGE1_META[inc.stage1_status] || AI_STAGE1_META.FALL_CONFIRMED;
+      const wfMeta = WORKFLOW_META[inc.workflow_status] || WORKFLOW_META.PENDING;
+      document.getElementById('modal-root').innerHTML = `
+        <div class="drawer-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="drawer-box">
+            <div class="card-header" style="background:#F8FAFC;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:16px;">${inc.incident_id}</strong>
+                  <span class="badge ${aiMeta.cls}">${aiMeta.label}</span>
+                  <span class="badge ${wfMeta.cls}">${wfMeta.label}</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${FIXED_MAPPING.location_5level} · ${inc.camera_id}</div>
+              </div>
+              <button class="btn btn-outline btn-sm" onclick="closeModal()">Đóng ✕</button>
+            </div>
+            <div class="drawer-body">
+              <div class="info-pairs">
+                <div class="info-box"><div class="info-k">Bệnh nhân</div><div class="info-v">${PATIENT_DEMO.patient_id} · ${PATIENT_DEMO.full_name} (${PATIENT_DEMO.age}t)</div></div>
+                <div class="info-box"><div class="info-k">Bề mặt Stage 2</div><div class="info-v">${inc.stage2_status === 'ANALYZING' ? 'Đang phân tích bề mặt...' : (inc.surface || 'Chưa có dữ liệu')}</div></div>
+                <div class="info-box"><div class="info-k">Giờ server</div><div class="info-v tabular">${fmtDateTime(inc.server_time)}</div></div>
+                <div class="info-box"><div class="info-k">Thời gian stream</div><div class="info-v tabular">${inc.stream_time}</div></div>
+              </div>
+
+              ${inc.snapshot_data_url ? `
+                <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#0F172A;">
+                  <div style="padding:6px 10px;font-size:11px;color:#E2E8F0;background:#1E293B;font-weight:600;">Snapshot lúc xảy ra sự kiện (${inc.event_id})</div>
+                  <img src="${inc.snapshot_data_url}" alt="Snapshot sự cố" style="width:100%;display:block;max-height:240px;object-fit:cover;" />
+                </div>
+              ` : `<div class="info-box"><div class="info-k">Snapshot</div><div class="info-v" style="font-weight:500;color:var(--text-muted);">Không lưu ảnh cho bản ghi seed mẫu.</div></div>`}
+
+              ${inc.nurse_note ? `<div class="info-box"><div class="info-k">Ghi chú Điều dưỡng</div><div class="info-v" style="font-weight:500;">${inc.nurse_note}</div></div>` : ''}
+              ${inc.false_alarm_reason ? `<div class="info-box"><div class="info-k">Lý do báo nhầm</div><div class="info-v" style="font-weight:500;">${inc.false_alarm_reason}</div></div>` : ''}
+              ${inc.doctor_order ? `<div class="info-box" style="background:#EFF6FF;border-color:#BFDBFE;"><div class="info-k" style="color:#1D4ED8;">Đánh giá & Y lệnh Bác sĩ</div><div class="info-v" style="font-weight:600;">${inc.doctor_assessment ? inc.doctor_assessment + ' — ' : ''}${inc.doctor_order}</div></div>` : ''}
+
+              <div>
+                <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Nhật ký kiểm tra (Audit Timeline)</div>
+                <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;">
+                  ${(inc.history || []).slice().reverse().map(h => `
+                    <div style="padding:9px 12px;border-bottom:1px solid #F1F5F9;font-size:12px;">
+                      <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;"><span>${h.action}</span><span class="tabular" style="color:var(--text-muted);font-weight:500;">${fmtDateTime(h.at)}</span></div>
+                      <div style="color:var(--text-secondary);margin-top:2px;">${h.actor} (${h.role}) — ${h.detail}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VIEW RENDERERS
+    // =========================================================================
+    function renderLogin() {
+      return `
+        <div class="login-wrap">
+          <div class="login-card">
+            <div class="login-left">
+              <div>
+                <span class="badge badge-demo" style="margin-bottom:14px;">Dữ liệu demo · Stage 3 Live MVP</span>
+                <h1 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;">AAL Telecare</h1>
+                <p style="margin:10px 0 0;font-size:13.5px;color:#CBD5E1;line-height:1.55;">
+                  Hệ thống giám sát té ngã bằng <strong>camera thật trực tiếp</strong> cho <strong>1 phòng, 1 giường, 1 bệnh nhân</strong>.
+                </p>
+                <div style="margin-top:18px;font-size:12px;color:#94A3B8;display:flex;flex-direction:column;gap:7px;">
+                  <div>• ${FIXED_MAPPING.location_5level}</div>
+                  <div class="mono" style="color:#7DD3FC;font-size:11.5px;">${FIXED_MAPPING.mapping_str}</div>
+                  <div>• Chỉ gồm 2 vai trò: Điều dưỡng & Bác sĩ</div>
+                </div>
+              </div>
+              <div style="margin-top:24px;padding-top:14px;border-top:1px solid #1E293B;font-size:11px;color:#94A3B8;">
+                AI không chẩn đoán chấn thương hay ra y lệnh. Đỏ/Cam/Xanh là mức ưu tiên giao diện, không phải chẩn đoán lâm sàng.
+              </div>
+            </div>
+            <div class="login-right">
+              <h2 style="margin:0;font-size:20px;font-weight:800;">Đăng nhập trạm trực</h2>
+              <p style="margin:4px 0 14px;font-size:12.5px;color:var(--text-secondary);">Chọn nhanh tài khoản seed (bấm 1 lần) hoặc nhập tay bên dưới.</p>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <button class="seed-card" onclick="handleLogin('NURSE')">
+                  <div class="avatar" style="background:${ACCOUNTS.NURSE.color};">${ACCOUNTS.NURSE.avatar}</div>
+                  <div style="flex:1;">
+                    <div style="font-weight:700;font-size:14px;">Điều dưỡng — ${ACCOUNTS.NURSE.name}</div>
+                    <div style="font-size:12px;color:var(--text-secondary);">Tài khoản: <code class="mono">dd.thao</code> · Mật khẩu: <code class="mono">demo123</code></div>
+                  </div>
+                  <span style="color:var(--brand);font-weight:700;font-size:12px;">Vào ca →</span>
+                </button>
+                <button class="seed-card" onclick="handleLogin('DOCTOR')">
+                  <div class="avatar" style="background:${ACCOUNTS.DOCTOR.color};">${ACCOUNTS.DOCTOR.avatar}</div>
+                  <div style="flex:1;">
+                    <div style="font-weight:700;font-size:14px;">Bác sĩ — ${ACCOUNTS.DOCTOR.name}</div>
+                    <div style="font-size:12px;color:var(--text-secondary);">Tài khoản: <code class="mono">bs.minh</code> · Mật khẩu: <code class="mono">demo123</code></div>
+                  </div>
+                  <span style="color:#1D4ED8;font-weight:700;font-size:12px;">Vào ca →</span>
+                </button>
+              </div>
+              <form onsubmit="submitManualLogin(event)" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:grid;gap:8px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <input id="login-user" class="input" placeholder="Tên đăng nhập (dd.thao)" />
+                  <input id="login-pass" type="password" class="input" placeholder="Mật khẩu (demo123)" />
+                </div>
+                ${loginError ? `<div style="color:var(--danger);font-size:12px;font-weight:600;">${loginError}</div>` : ''}
+                <button type="submit" class="btn btn-outline">Đăng nhập thủ công</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getMenus() {
+      const pendingCount = state.incidents.filter(i => i.workflow_status === 'PENDING').length;
+      const escalatedCount = state.incidents.filter(i => i.workflow_status === 'ESCALATED').length;
+      const openOrders = state.orders.filter(o => !o.completed).length;
+
+      if (state.authSession.role === 'NURSE') {
+        return [
+          { id: 'overview', label: 'Tổng quan phòng', icon: ICONS.home },
+          { id: 'monitor', label: 'Giám sát bệnh nhân', icon: ICONS.cam, pill: pendingCount || null },
+          { id: 'alerts', label: 'Trung tâm cảnh báo', icon: ICONS.bell, pill: pendingCount || null },
+          { id: 'patient', label: 'Hồ sơ bệnh nhân', icon: ICONS.user },
+          { id: 'history', label: 'Sự cố / Lịch sử', icon: ICONS.history },
+          { id: 'orders', label: 'Y lệnh', icon: ICONS.doc, pill: openOrders || null, blue: true }
+        ];
+      }
+      return [
+        { id: 'doc_overview', label: 'Tổng quan ca được chuyển', icon: ICONS.home },
+        { id: 'doc_queue', label: 'Ca cần đánh giá', icon: ICONS.bell, pill: escalatedCount || null },
+        { id: 'patient', label: 'Hồ sơ liên quan', icon: ICONS.user },
+        { id: 'orders', label: 'Y lệnh / Ghi chú', icon: ICONS.doc },
+        { id: 'history', label: 'Lịch sử sự cố', icon: ICONS.history }
+      ];
+    }
+
+    function renderMonitorView() {
+      const cam = state.cameraState;
+      const aiMeta = AI_STAGE1_META[cam.stage1Status] || AI_STAGE1_META.NORMAL;
+      const activeInc = getActiveIncident();
+      const wfMeta = activeInc ? (WORKFLOW_META[activeInc.workflow_status] || WORKFLOW_META.PENDING) : null;
+      const isUrgent = activeInc && activeInc.workflow_status === 'PENDING';
+
+      return `
+        <!-- Top Status Bar -->
+        <div class="card" style="margin-bottom:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:15px;">Phòng 01 · ${PATIENT_DEMO.patient_id} ${PATIENT_DEMO.full_name} (${PATIENT_DEMO.age}t) · LIVE</strong>
+            <span class="badge ${cam.online ? 'badge-online' : 'badge-offline'}">
+              <span class="badge-dot ${cam.online ? 'pulse-dot' : ''}" style="background:${cam.online ? '#059669' : '#DC2626'};"></span>
+              ${cam.online ? 'ONLINE · LIVE' : 'OFFLINE · Mất tín hiệu'}
+            </span>
+            <span class="badge badge-ws">${cam.wsStatus === 'CONNECTED' ? 'WS: Đã kết nối' : 'WS: Đang kết nối lại...'}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm ${state.soundEnabled ? 'btn-outline' : 'btn-warning'}" onclick="toggleSound()">
+              ${state.soundEnabled ? '🔊 Âm báo: BẬT' : '🔇 Đã tắt tiếng — không xác nhận sự cố'}
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-column Layout: CAMERA LIVE (62%) | ALERT CARD (38%) -->
+        <div class="monitor-layout">
+          <!-- LEFT: LIVE CAMERA -->
+          <div class="card">
+            <div class="card-body" style="padding:14px;">
+              <div class="cam-frame-wrap">
+                <video id="live-webcam" class="${usingWebcam ? '' : 'hidden'}" autoplay playsinline muted></video>
+                <canvas id="live-canvas" width="800" height="450" class="${usingWebcam ? 'hidden' : ''}"></canvas>
+
+                <div class="cam-overlay-top">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <span class="cam-chip">${FIXED_MAPPING.camera_id} · ${usingWebcam ? 'Webcam thật' : 'Live Camera Simulation (Dữ liệu demo)'}</span>
+                    <span class="cam-chip" style="border-color:${aiMeta.dot};">${aiMeta.label}</span>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <span class="cam-chip tabular" id="server-clock-chip">--:--:--</span>
+                    <span class="cam-chip tabular" id="stream-clock-chip">Stream 00:00:00</span>
+                  </div>
+                </div>
+
+                ${!cam.online ? `
+                  <div class="cam-offline-layer">
+                    <div style="font-size:28px;">⊘</div>
+                    <div style="font-size:16px;font-weight:800;">MẤT TÍN HIỆU CAMERA (${FIXED_MAPPING.camera_id})</div>
+                    <div style="font-size:12.5px;color:#CBD5E1;max-width:360px;">WebSocket đang tự động kết nối lại. Vui lòng kiểm tra trực tiếp người bệnh tại Phòng 01 · Giường 01.</div>
+                    <button class="btn btn-brand btn-sm" style="margin-top:8px;" onclick="simToggleCameraOffline()">Kết nối lại Camera</button>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="cam-bar">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-outline btn-xs" onclick="togglePrivacy()">
+                    ${state.privacySkeleton ? '👁 Hiện hình phòng mô phỏng' : '🦴 Chế độ riêng tư (Skeleton View)'}
+                  </button>
+                  <button class="btn btn-outline btn-xs" onclick="toggleWebcam()">
+                    ${usingWebcam ? '■ Tắt Webcam thật' : '📷 Dùng Webcam thật (tùy chọn)'}
+                  </button>
+                </div>
+                <div class="tabular">Cập nhật cuối: <strong id="last-update-label">${cam.lastUpdate}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: ALERT & ACTION CARD (Order: Patient/Location -> Alert/Actions -> Collapsible AI Explain) -->
+          <div class="card ${isUrgent ? 'alert-card-pulse' : ''}" style="${isUrgent ? 'border-width:2px;' : ''}">
+            <div class="card-header" style="background:${isUrgent ? '#FEF2F2' : '#F8FAFC'};">
+              <div>
+                <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Thẻ cảnh báo & xử lý</div>
+                <div style="font-size:15px;font-weight:800;margin-top:2px;">${PATIENT_DEMO.patient_id} · ${PATIENT_DEMO.full_name} (${PATIENT_DEMO.age} tuổi)</div>
+              </div>
+              <span class="badge ${aiMeta.cls}">
+                <span class="badge-dot" style="background:${aiMeta.dot};"></span>
+                ${aiMeta.label}
+              </span>
+            </div>
+
+            <div class="card-body" style="display:flex;flex-direction:column;gap:11px;">
+              <!-- Always visible 5-level location & care team -->
+              <div class="info-pairs">
+                <div class="info-box info-box-full">
+                  <div class="info-k">Vị trí 5 cấp & Camera cố định</div>
+                  <div class="info-v">${FIXED_MAPPING.location_5level}</div>
+                  <div class="mono" style="font-size:11px;color:var(--brand);margin-top:2px;">${FIXED_MAPPING.mapping_str}</div>
+                </div>
+                <div class="info-box">
+                  <div class="info-k">Bác sĩ chính</div>
+                  <div class="info-v">${PATIENT_DEMO.doctor_name}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">Máy lẻ: ${PATIENT_DEMO.doctor_ext}</div>
+                </div>
+                <div class="info-box">
+                  <div class="info-k">Điều dưỡng trực</div>
+                  <div class="info-v">${PATIENT_DEMO.nurse_name}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">Máy lẻ: ${PATIENT_DEMO.nurse_ext}</div>
+                </div>
+                <div class="info-box info-box-full">
+                  <div class="info-k">Liên hệ người nhà</div>
+                  <div class="info-v">${PATIENT_DEMO.family_contact} · ${PATIENT_DEMO.family_phone}</div>
+                </div>
+              </div>
+
+              ${activeInc ? `
+                <div style="padding:11px 12px;border-radius:10px;background:${isUrgent ? '#FEF2F2' : '#F8FAFC'};border:1px solid ${isUrgent ? '#FECACA' : 'var(--border)'};display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <span class="mono" style="font-size:12px;font-weight:700;">${activeInc.incident_id}</span>
+                    <span class="badge ${wfMeta.cls}">${wfMeta.label}</span>
+                  </div>
+                  <div style="font-size:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <div><span style="color:var(--text-muted);">Bề mặt Stage 2:</span><br/><strong>${activeInc.stage2_status === 'ANALYZING' ? '⏳ Đang phân tích bề mặt...' : activeInc.surface}</strong></div>
+                    <div><span style="color:var(--text-muted);">Giờ server / Stream:</span><br/><strong class="tabular">${fmtTime(activeInc.server_time)} · ${activeInc.stream_time}</strong></div>
+                  </div>
+                </div>
+
+                <!-- Safety Checklist (non-diagnostic) -->
+                <div class="checklist-box">
+                  <strong style="color:var(--brand-dark);">Checklist an toàn ban đầu (Điều dưỡng)</strong>
+                  ${SAFETY_CHECKLIST_ITEMS.map(item => `
+                    <label class="checklist-item">
+                      <input type="checkbox" ${activeInc.checklist && activeInc.checklist[item.key] ? 'checked' : ''} onchange="toggleChecklist('${activeInc.incident_id}','${item.key}',this.checked)" />
+                      <span>${item.label}</span>
+                    </label>
+                  `).join('')}
+                  <div style="font-size:11px;color:#475569;margin-top:6px;font-style:italic;">Lưu ý chuyên môn: Điều dưỡng không tự chẩn đoán chấn thương hay ra y lệnh; báo Bác sĩ khi cần.</div>
+                </div>
+
+                ${state.authSession.role === 'NURSE' ? `
+                  <textarea id="note-${activeInc.incident_id}" class="textarea" rows="2" placeholder="Ghi chú quan sát tại giường (gửi kèm khi xác nhận hoặc chuyển Bác sĩ)...">${activeInc.nurse_note || ''}</textarea>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    ${activeInc.workflow_status === 'PENDING' ? `<button class="btn btn-danger btn-sm" onclick="nurseAck('${activeInc.incident_id}')">Tiếp nhận</button>` : ''}
+                    ${activeInc.workflow_status !== 'CONFIRMED_FALL' && activeInc.workflow_status !== 'ESCALATED' && activeInc.workflow_status !== 'DOCTOR_ORDERED' ? `<button class="btn btn-warning btn-sm" onclick="nurseConfirmFall('${activeInc.incident_id}')">Xác nhận ngã</button>` : ''}
+                    <button class="btn btn-slate btn-sm" onclick="openFalseAlarmModal('${activeInc.incident_id}')">Báo nhầm</button>
+                    ${activeInc.workflow_status !== 'ESCALATED' && activeInc.workflow_status !== 'DOCTOR_ORDERED' ? `<button class="btn btn-brand btn-sm" onclick="nurseEscalate('${activeInc.incident_id}')">Chuyển Bác sĩ</button>` : ''}
+                    <button class="btn btn-success btn-sm" onclick="nurseResolve('${activeInc.incident_id}')">Hoàn tất / Đóng</button>
+                  </div>
+                ` : `<div style="font-size:12px;color:var(--text-secondary);">Bạn đang xem bằng vai trò Bác sĩ. Chuyển sang mục <strong>Ca cần đánh giá</strong> để nhập đánh giá & y lệnh.</div>`}
+              ` : `
+                <div style="padding:14px;border-radius:10px;background:#F8FAFC;border:1px dashed var(--border-strong);text-align:center;font-size:12.5px;color:var(--text-secondary);">
+                  ${cam.stage1Status === 'AI_TIMEOUT'
+                    ? '⚠ <strong>AI tạm gián đoạn (Timeout)</strong> — Chưa có cảnh báo tự động mới. Vui lòng quan sát trực tiếp.'
+                    : '✓ Hiện không có cảnh báo đang mở. Hệ thống đang giám sát liên tục.'}
+                </div>
+              `}
+
+              <!-- Collapsible plain-language AI explanation (NO JSON / NO waveform / NO loss epoch) -->
+              <details class="ai-explain">
+                <summary>Giải thích AI (mô tả dễ hiểu)</summary>
+                <div class="ai-explain-body">
+                  <strong>Stage 1 (Phát hiện):</strong> Theo dõi chuyển động tư thế người bệnh trên khung camera để nhận biết nguy cơ ngã và xác nhận trạng thái bất động.<br/>
+                  <strong>Stage 2 (Hiểu ngữ cảnh):</strong> Chỉ chạy khi Stage 1 đã xác nhận sự kiện để xác định bề mặt xung quanh (như Sàn gạch, Cạnh giường), giúp giảm tải xử lý.<br/>
+                  <em>Lưu ý: Không hiển thị dữ liệu kỹ thuật nội bộ trên màn hình trực.</em>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Timeline Strip -->
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header" style="padding:10px 16px;">
+            <strong style="font-size:13px;">Timeline sự kiện · AI status · Lịch sử thao tác</strong>
+            <span style="font-size:11.5px;color:var(--text-muted);">${state.auditLogs.length} bản ghi gần nhất</span>
+          </div>
+          <div class="card-body" style="padding:12px 16px;">
+            <div class="timeline-strip" style="margin-top:0;">
+              ${state.auditLogs.slice(0, 6).map(a => `
+                <div class="timeline-item">
+                  <div style="display:flex;justify-content:space-between;gap:6px;font-weight:700;">
+                    <span>${a.action}</span>
+                    <span class="tabular" style="color:var(--text-muted);font-weight:500;">${fmtTime(a.at)}</span>
+                  </div>
+                  <div style="color:var(--text-secondary);margin-top:2px;">${a.actor} · ${a.detail}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOverview() {
+      const pending = state.incidents.filter(i => i.workflow_status === 'PENDING').length;
+      const escalated = state.incidents.filter(i => i.workflow_status === 'ESCALATED').length;
+      const ordered = state.orders.length;
+      const latest = state.incidents[0];
+      return `
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Trạng thái Camera Phòng 01</div>
+            <div class="kpi-val" style="color:${state.cameraState.online ? 'var(--success)' : 'var(--danger)'};font-size:20px;">${state.cameraState.online ? 'ONLINE · LIVE' : 'OFFLINE'}</div>
+            <div class="kpi-sub">${FIXED_MAPPING.camera_id}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Cảnh báo chờ tiếp nhận</div>
+            <div class="kpi-val tabular" style="color:${pending ? 'var(--danger)' : 'var(--text-primary)'};">${pending}</div>
+            <div class="kpi-sub">Đang chờ Điều dưỡng</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Ca đã chuyển Bác sĩ</div>
+            <div class="kpi-val tabular" style="color:var(--warning);">${escalated}</div>
+            <div class="kpi-sub">Chờ đánh giá / y lệnh</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Y lệnh đã ban hành</div>
+            <div class="kpi-val tabular" style="color:var(--brand);">${ordered}</div>
+            <div class="kpi-sub">Lưu bền vững localStorage</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <strong style="font-size:15px;">Phòng 01 — ${PATIENT_DEMO.patient_id} · ${PATIENT_DEMO.full_name} (${PATIENT_DEMO.age} tuổi)</strong>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${FIXED_MAPPING.location_5level}</div>
+            </div>
+            <button class="btn btn-brand btn-sm" onclick="setMenu('${state.authSession.role === 'NURSE' ? 'monitor' : 'doc_queue'}')">
+              ${state.authSession.role === 'NURSE' ? 'Mở màn Giám sát' : 'Mở Ca cần đánh giá'} →
+            </button>
+          </div>
+          <div class="card-body">
+            ${latest ? `
+              <div style="font-size:13px;">
+                <strong>Sự cố gần nhất:</strong> <span class="mono">${latest.incident_id}</span> · ${fmtDateTime(latest.server_time)} · Bề mặt: <strong>${latest.surface || 'Đang phân tích...'}</strong> · Trạng thái: <span class="badge ${(WORKFLOW_META[latest.workflow_status] || WORKFLOW_META.PENDING).cls}">${(WORKFLOW_META[latest.workflow_status] || WORKFLOW_META.PENDING).label}</span>
+                <div style="margin-top:10px;"><button class="btn btn-outline btn-sm" onclick="openIncidentDrawer('${latest.incident_id}')">Xem chi tiết & Snapshot</button></div>
+              </div>
+            ` : `<div style="font-size:13px;color:var(--text-muted);">Chưa có sự cố nào được ghi nhận.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAlertsCenter() {
+      const filters = [
+        ['ALL', 'Tất cả'], ['PENDING', 'Chờ tiếp nhận'], ['ACKNOWLEDGED', 'Đã tiếp nhận'],
+        ['CONFIRMED_FALL', 'Xác nhận ngã'], ['ESCALATED', 'Đã chuyển BS'],
+        ['DOCTOR_ORDERED', 'Có y lệnh BS'], ['FALSE_ALARM', 'Báo nhầm'], ['RESOLVED', 'Đã đóng']
+      ];
+      const list = state.incidents.filter(i => state.alertFilter === 'ALL' || i.workflow_status === state.alertFilter);
+      return `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header">
+            <strong style="font-size:15px;">Trung tâm cảnh báo (${list.length})</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${filters.map(([k, lbl]) => `
+                <button class="btn btn-xs ${state.alertFilter === k ? 'btn-brand' : 'btn-outline'}" onclick="state.alertFilter='${k}'; render()">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã sự cố</th>
+                  <th>Thời gian server</th>
+                  <th>Bề mặt Stage 2</th>
+                  <th>Trạng thái AI</th>
+                  <th>Trạng thái xử lý</th>
+                  <th>Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.length ? list.map(i => `
+                  <tr>
+                    <td><strong class="mono">${i.incident_id}</strong><div style="font-size:11px;color:var(--text-muted);">${i.event_id}</div></td>
+                    <td class="tabular" style="font-size:12px;">${fmtDateTime(i.server_time)}<div style="color:var(--text-muted);">Stream: ${i.stream_time}</div></td>
+                    <td style="font-size:12.5px;">${i.stage2_status === 'ANALYZING' ? 'Đang phân tích bề mặt...' : (i.surface || '—')}</td>
+                    <td><span class="badge ${(AI_STAGE1_META[i.stage1_status] || AI_STAGE1_META.FALL_CONFIRMED).cls}">${(AI_STAGE1_META[i.stage1_status] || AI_STAGE1_META.FALL_CONFIRMED).label}</span></td>
+                    <td><span class="badge ${(WORKFLOW_META[i.workflow_status] || WORKFLOW_META.PENDING).cls}">${(WORKFLOW_META[i.workflow_status] || WORKFLOW_META.PENDING).label}</span></td>
+                    <td><button class="btn btn-outline btn-xs" onclick="openIncidentDrawer('${i.incident_id}')">Chi tiết</button></td>
+                  </tr>
+                `).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">Không có sự cố nào ở trạng thái này.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPatientProfile() {
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <strong style="font-size:16px;">Hồ sơ bệnh nhân demo — ${PATIENT_DEMO.patient_id} · ${PATIENT_DEMO.full_name}</strong>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${FIXED_MAPPING.location_5level}</div>
+            </div>
+            <span class="badge badge-demo">Dữ liệu demo</span>
+          </div>
+          <div class="card-body" style="display:grid;gap:12px;">
+            <div class="info-pairs">
+              <div class="info-box"><div class="info-k">Họ và tên / Mã BN</div><div class="info-v">${PATIENT_DEMO.full_name} (${PATIENT_DEMO.patient_id})</div></div>
+              <div class="info-box"><div class="info-k">Tuổi / Giới tính</div><div class="info-v">${PATIENT_DEMO.age} tuổi · ${PATIENT_DEMO.gender}</div></div>
+              <div class="info-box"><div class="info-k">Bác sĩ chính phụ trách</div><div class="info-v">${PATIENT_DEMO.doctor_name} (máy lẻ ${PATIENT_DEMO.doctor_ext})</div></div>
+              <div class="info-box"><div class="info-k">Điều dưỡng trực</div><div class="info-v">${PATIENT_DEMO.nurse_name} (máy lẻ ${PATIENT_DEMO.nurse_ext})</div></div>
+              <div class="info-box"><div class="info-k">Liên hệ người nhà</div><div class="info-v">${PATIENT_DEMO.family_contact} · ${PATIENT_DEMO.family_phone}</div></div>
+              <div class="info-box"><div class="info-k">Cấu hình camera cố định</div><div class="info-v mono" style="font-size:11.5px;">${FIXED_MAPPING.mapping_str}</div></div>
+              <div class="info-box info-box-full"><div class="info-k">Đánh giá nguy cơ té ngã (demo)</div><div class="info-v">${PATIENT_DEMO.fall_risk_score}</div></div>
+              <div class="info-box info-box-full"><div class="info-k">Bệnh nền & Ghi chú chăm sóc (demo)</div><div class="info-v" style="font-weight:500;">${PATIENT_DEMO.medical_notes}<br/><br/>${PATIENT_DEMO.care_notes}</div></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDoctorQueue() {
+      const escalated = state.incidents.filter(i => i.workflow_status === 'ESCALATED');
+      const ordered = state.incidents.filter(i => i.workflow_status === 'DOCTOR_ORDERED');
+      return `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header">
+            <strong style="font-size:15px;">Ca cần Bác sĩ đánh giá (${escalated.length})</strong>
+            <span class="badge badge-blue">${ordered.length} ca đã gửi y lệnh</span>
+          </div>
+        </div>
+        ${escalated.length ? escalated.map(inc => `
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-header" style="background:#FFFBEB;">
+              <div>
+                <strong style="font-size:15px;">${inc.incident_id} — ${PATIENT_DEMO.patient_id} ${PATIENT_DEMO.full_name} (${PATIENT_DEMO.age}t)</strong>
+                <div style="font-size:12px;color:var(--text-secondary);">${FIXED_MAPPING.location_5level} · ${fmtDateTime(inc.server_time)}</div>
+              </div>
+              <span class="badge badge-candidate">Chờ đánh giá BS</span>
+            </div>
+            <div class="card-body doc-grid">
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${inc.snapshot_data_url ? `<img src="${inc.snapshot_data_url}" alt="Snapshot" style="width:100%;border-radius:10px;border:1px solid var(--border);background:#0F172A;" />` : `<div class="info-box">Không có ảnh snapshot cho ca này.</div>`}
+                <div class="info-pairs">
+                  <div class="info-box"><div class="info-k">Stage 1</div><div class="info-v">${(AI_STAGE1_META[inc.stage1_status] || AI_STAGE1_META.FALL_CONFIRMED).label}</div></div>
+                  <div class="info-box"><div class="info-k">Bề mặt Stage 2</div><div class="info-v">${inc.surface || 'Đang phân tích...'}</div></div>
+                </div>
+                <div class="info-box">
+                  <div class="info-k">Ghi chú từ Điều dưỡng</div>
+                  <div class="info-v" style="font-weight:500;">${inc.nurse_note || 'Không có ghi chú thêm.'}</div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <label style="font-size:12.5px;font-weight:700;">Đánh giá lâm sàng của Bác sĩ</label>
+                <textarea id="doc-assess-${inc.incident_id}" class="textarea" rows="3" placeholder="Nhận định tình trạng lâm sàng ban đầu..."></textarea>
+                <label style="font-size:12.5px;font-weight:700;">Y lệnh / Ghi chú xử trí gửi lại Điều dưỡng</label>
+                <textarea id="doc-order-${inc.incident_id}" class="textarea" rows="3" placeholder="Nhập y lệnh theo dõi, kiểm tra dấu hiệu sinh tồn, hạn chế đi lại..."></textarea>
+                <button class="btn btn-brand" onclick="doctorSubmitOrder('${inc.incident_id}','doc-assess-${inc.incident_id}','doc-order-${inc.incident_id}')">
+                  Gửi lại cho Điều dưỡng
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('') : `<div class="card"><div class="card-body" style="text-align:center;color:var(--text-muted);padding:32px;">Hiện không có ca nào đang chờ Bác sĩ đánh giá (ESCALATED).<br/><small>Chuyển sang vai trò Điều dưỡng và bấm "Mô phỏng ngã" → "Chuyển Bác sĩ" để kiểm thử.</small></div></div>`}
+      `;
+    }
+
+    function renderOrdersView() {
+      return `
+        <div class="card">
+          <div class="card-header">
+            <strong style="font-size:15px;">Y lệnh / Ghi chú Bác sĩ (${state.orders.length})</strong>
+            <span class="badge badge-demo">Đồng bộ Điều dưỡng ↔ Bác sĩ</span>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+            ${state.orders.length ? state.orders.map(o => `
+              <div class="info-box" style="background:${o.completed ? '#ECFDF5' : '#EFF6FF'};border-color:${o.completed ? '#A7F3D0' : '#BFDBFE'};padding:14px;">
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;">
+                  <strong>${o.order_id} · Sự cố <span class="mono">${o.incident_id}</span> · ${o.doctor_name}</strong>
+                  <span class="tabular" style="color:var(--text-muted);">${fmtDateTime(o.created_at)}</span>
+                </div>
+                ${o.assessment ? `<div style="margin-top:6px;font-size:12.5px;"><strong>Đánh giá:</strong> ${o.assessment}</div>` : ''}
+                <div style="margin-top:4px;font-size:13px;"><strong>Y lệnh:</strong> ${o.content}</div>
+                <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <span class="badge ${o.completed ? 'badge-normal' : 'badge-blue'}">
+                    ${o.completed ? `✓ Đã thực hiện (${o.completed_by} · ${fmtTime(o.completed_at)})` : '● Chờ Điều dưỡng thực hiện'}
+                  </span>
+                  ${state.authSession.role === 'NURSE' && !o.completed ? `
+                    <div style="display:flex;gap:6px;flex:1;max-width:440px;">
+                      <input id="ord-note-${o.order_id}" class="input" placeholder="Ghi chú thực hiện..." />
+                      <button class="btn btn-success btn-sm" onclick="nurseCompleteOrder('${o.order_id}','${o.incident_id}')">Đã thực hiện</button>
+                    </div>
+                  ` : ''}
+                </div>
+                ${o.completed && o.note ? `<div style="margin-top:6px;font-size:12px;color:#065F46;">Ghi chú thực hiện: ${o.note}</div>` : ''}
+              </div>
+            `).join('') : `<div style="text-align:center;color:var(--text-muted);padding:24px;">Chưa có y lệnh nào.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHistoryView() {
+      return `
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-header"><strong style="font-size:15px;">Lịch sử sự cố (${state.incidents.length})</strong></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>incident_id</th><th>Giờ server</th><th>Bề mặt Stage 2</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody>
+                ${state.incidents.map(i => `
+                  <tr>
+                    <td class="mono"><strong>${i.incident_id}</strong></td>
+                    <td class="tabular" style="font-size:12px;">${fmtDateTime(i.server_time)}</td>
+                    <td>${i.surface || '—'}</td>
+                    <td><span class="badge ${(WORKFLOW_META[i.workflow_status] || WORKFLOW_META.PENDING).cls}">${(WORKFLOW_META[i.workflow_status] || WORKFLOW_META.PENDING).label}</span></td>
+                    <td><button class="btn btn-outline btn-xs" onclick="openIncidentDrawer('${i.incident_id}')">Xem Audit</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><strong style="font-size:15px;">Nhật ký kiểm tra toàn hệ thống (Audit Trail)</strong></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Thời gian</th><th>Người thao tác</th><th>Vai trò</th><th>Hành động</th><th>Chi tiết</th></tr></thead>
+              <tbody>
+                ${state.auditLogs.map(a => `
+                  <tr>
+                    <td class="tabular" style="font-size:12px;">${fmtDateTime(a.at)}</td>
+                    <td><strong>${a.actor}</strong></td>
+                    <td><span class="badge badge-slate">${a.role}</span></td>
+                    <td>${a.action}</td>
+                    <td style="font-size:12px;color:var(--text-secondary);">${a.detail}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActiveView() {
+      switch (state.activeMenu) {
+        case 'overview':
+        case 'doc_overview': return renderOverview();
+        case 'monitor': return renderMonitorView();
+        case 'alerts': return renderAlertsCenter();
+        case 'patient': return renderPatientProfile();
+        case 'doc_queue': return renderDoctorQueue();
+        case 'orders': return renderOrdersView();
+        case 'history': return renderHistoryView();
+        default: return state.authSession.role === 'NURSE' ? renderMonitorView() : renderDoctorQueue();
+      }
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.authSession.isLoggedIn) {
+        app.innerHTML = renderLogin();
+        return;
+      }
+
+      const acc = ACCOUNTS[state.authSession.role];
+      const menus = getMenus();
+
+      app.innerHTML = `
+        <div class="app-shell">
+          <aside class="sidebar">
+            <div class="sidebar-brand">
+              <div class="sidebar-title">
+                <span style="width:10px;height:10px;border-radius:50%;background:#38BDF8;display:inline-block;"></span>
+                AAL Telecare
+              </div>
+              <div class="sidebar-sub">${acc.roleLabel} · Phòng 01 (1 giường)</div>
+              <div style="margin-top:8px;"><span class="badge badge-demo" style="font-size:10.5px;">Dữ liệu demo</span></div>
+            </div>
+            <nav class="sidebar-nav">
+              ${menus.map(m => `
+                <button class="nav-btn ${state.activeMenu === m.id ? 'active' : ''}" onclick="setMenu('${m.id}')">
+                  <span class="nav-left">${m.icon}<span>${m.label}</span></span>
+                  ${m.pill ? `<span class="nav-pill ${m.blue ? 'nav-pill-blue' : ''}">${m.pill}</span>` : ''}
+                </button>
+              `).join('')}
+            </nav>
+            <div class="sidebar-footer">
+              <div><strong style="color:#E2E8F0;">${acc.name}</strong></div>
+              <div>Máy lẻ: ${acc.ext}</div>
+              <div style="margin-top:6px;font-size:10.5px;">AI không chẩn đoán chấn thương hay ra y lệnh.</div>
+            </div>
+          </aside>
+
+          <div class="main-col">
+            <header class="topbar">
+              <div class="topbar-left">
+                <span class="badge badge-demo">Dữ liệu demo</span>
+                <span style="font-size:12px;color:var(--text-secondary);font-weight:600;">${FIXED_MAPPING.location_5level}</span>
+              </div>
+              <div class="topbar-right">
+                <div class="role-switch" title="Chuyển nhanh vai trò để kiểm thử end-to-end">
+                  <button class="${state.authSession.role === 'NURSE' ? 'active' : ''}" onclick="switchRole('NURSE')">Điều dưỡng</button>
+                  <button class="${state.authSession.role === 'DOCTOR' ? 'active' : ''}" onclick="switchRole('DOCTOR')">Bác sĩ</button>
+                </div>
+                <button class="btn btn-outline btn-sm" onclick="logout()">Đăng xuất</button>
+              </div>
+            </header>
+
+            <main class="content-area">
+              ${renderActiveView()}
+              <div class="medical-notice">
+                <strong>Lưu ý minh bạch & y khoa:</strong> AI không chẩn đoán chấn thương hay ra y lệnh; Đỏ/Cam/Xanh là mức ưu tiên giao diện, không phải chẩn đoán lâm sàng. Dữ liệu bệnh nhân và luồng camera mô phỏng hoàn toàn là <strong>Dữ liệu demo</strong>.
+              </div>
+            </main>
+          </div>
+        </div>
+
+        <!-- Collapsible QA Demo Strip (Testing live acceptance criteria) -->
+        <div class="qa-dock">
+          <div class="qa-header" onclick="state.qaExpanded=!state.qaExpanded; saveState(); render();">
+            <span>Kiểm thử luồng Live / Nghiệm thu MVP (QA Demo Strip)</span>
+            <span>${state.qaExpanded ? '▾ Thu gọn' : '▴ Mở rộng'}</span>
+          </div>
+          ${state.qaExpanded ? `
+            <div class="qa-body">
+              <button class="btn btn-danger btn-xs" onclick="simFall(false)">1. Mô phỏng ngã (Stage 1 → 2)</button>
+              <button class="btn btn-warning btn-xs" onclick="simADL()">2. Mô phỏng ADL (không ngã)</button>
+              <button class="btn btn-slate btn-xs" onclick="simDuplicateEvent()">3. Test sự kiện trùng (Duplicate)</button>
+              <button class="btn btn-outline btn-xs" style="background:#1E293B;color:#fff;border-color:#475569;" onclick="simToggleCameraOffline()">4. ${state.cameraState.online ? 'Ngắt Camera (OFFLINE)' : 'Kết nối lại Camera'}</button>
+              <button class="btn btn-outline btn-xs" style="background:#4C1D95;color:#fff;border-color:#6D28D9;" onclick="simStage1Timeout()">5. Test AI Stage 1 Timeout</button>
+              <button class="btn btn-outline btn-xs" style="background:#7C2D12;color:#fff;border-color:#9A3412;" onclick="simFall(true)">6. Test Stage 2 Timeout</button>
+              <button class="btn btn-outline btn-xs" style="background:#0F172A;color:#CBD5E1;border-color:#475569;" onclick="confirmResetDemo()">7. Đặt lại dữ liệu demo</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+
+      // Attach webcam stream if active
+      if (usingWebcam && webcamStream) {
+        const vid = document.getElementById('live-webcam');
+        if (vid && vid.srcObject !== webcamStream) vid.srcObject = webcamStream;
+      }
+    }
+
+    // =========================================================================
+    // MAIN REAL-TIME ANIMATION & CLOCK LOOP
+    // =========================================================================
+    function animateLoop(ts) {
+      if (state.authSession.isLoggedIn && state.activeMenu === 'monitor' && state.cameraState.online && !usingWebcam) {
+        const canvas = document.getElementById('live-canvas');
+        if (canvas) drawLiveRoomCanvas(canvas, ts);
+      }
+      lastAnimTs = ts;
+      requestAnimationFrame(animateLoop);
+    }
+
+    setInterval(() => {
+      if (!state.authSession.isLoggedIn) return;
+      if (state.cameraState.online) {
+        streamSeconds += 1;
+        state.cameraState.lastUpdate = nowTimeStr();
+      }
+      const srv = document.getElementById('server-clock-chip');
+      const strm = document.getElementById('stream-clock-chip');
+      const lu = document.getElementById('last-update-label');
+      if (srv) srv.textContent = nowTimeStr();
+      if (strm) strm.textContent = `Stream ${fmtStreamClock(streamSeconds)}`;
+      if (lu) lu.textContent = state.cameraState.lastUpdate;
+    }, 1000);
+
+    window.onload = function () {
+      render();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
