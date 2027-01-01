@@ -12,10 +12,22 @@ import type {
 
 export const TOKEN_KEY = 'aal_telecare_jwt_token';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:8000';
-const WS_BASE =
-  (import.meta.env.VITE_WS_BASE_URL as string | undefined) ||
-  API_BASE.replace(/^http/, 'ws');
+const RAW_API_BASE = import.meta.env.VITE_API_BASE_URL as string | undefined;
+const API_BASE = (RAW_API_BASE === undefined ? 'http://localhost:8000' : RAW_API_BASE).replace(
+  /\/+$/,
+  '',
+);
+
+const RAW_WS_BASE = import.meta.env.VITE_WS_BASE_URL as string | undefined;
+const WS_BASE = (
+  RAW_WS_BASE
+    ? RAW_WS_BASE
+    : API_BASE
+      ? API_BASE.replace(/^http/, 'ws')
+      : typeof window !== 'undefined'
+        ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
+        : 'ws://localhost:8000'
+).replace(/\/+$/, '');
 
 export function getStoredToken(): string | null {
   try {
@@ -196,6 +208,16 @@ export const apiClient = {
     apiFetch<DoctorOrderRecord>(`/api/nurse/orders/${encodeURIComponent(orderId)}/execute`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+  getCameraCaptureStatus: () =>
+    apiFetch<{ capture_enabled: boolean; ai_mode: string }>('/api/camera/status'),
+  startNurseCamera: () =>
+    apiFetch<{ capture_enabled: boolean }>('/api/nurse/camera/start', {
+      method: 'POST',
+    }),
+  stopNurseCamera: () =>
+    apiFetch<{ capture_enabled: boolean }>('/api/nurse/camera/stop', {
+      method: 'POST',
     }),
 
   // Doctor endpoints

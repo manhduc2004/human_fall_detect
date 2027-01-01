@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-telecare}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telecare_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-telecare}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        WITH_AI: "false"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_NAME: "AAL Telecare Stage 3 MVP"
+      APP_ENV: ${APP_ENV:-production}
+      AI_MODE: ${AI_MODE:-mock}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80,http://localhost:5173}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-telecare_dev_password}@db:5432/${POSTGRES_DB:-telecare}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-to-a-long-random-secret-key-at-least-32-chars}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-720}
+      SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:-demo123}
+      E2E_ROOT: /app/model_artifacts/fall_e2e_fullft
+      CAM_P01_G01_STREAM_URL: ${CAM_P01_G01_STREAM_URL:-0}
+      CAMERA_AUTO_START: ${CAMERA_AUTO_START:-false}
+      CAMERA_HEARTBEAT_SECONDS: ${CAMERA_HEARTBEAT_SECONDS:-5}
+      STORAGE_DIR: /app/storage
+    volumes:
+      - ./backend/model_artifacts:/app/model_artifacts:ro
+      - ./backend/storage:/app/storage
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_WS_BASE_URL: ""
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+
+volumes:
+  pgdata:

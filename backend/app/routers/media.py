@@ -37,9 +37,20 @@ def health_check(db: Session = Depends(get_db)) -> HealthResponseDTO:
         ai_mode=settings.AI_MODE,
         vlm_ready=stage2_worker.vlm_ready,
         camera_status=cam_status,
+        camera_capture_enabled=camera_worker.is_capture_enabled,
         worker_running=camera_worker.running,
         queue_depth=stage2_worker.queue_depth,
     )
+
+
+@router.get("/api/camera/status")
+def get_camera_capture_status(
+    _current_user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    return {
+        "capture_enabled": camera_worker.is_capture_enabled,
+        "ai_mode": get_settings().AI_MODE,
+    }
 
 
 @router.get("/api/incidents/{incident_id}/snapshot")

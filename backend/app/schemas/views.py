@@ -64,5 +64,6 @@ class HealthResponseDTO(BaseModel):
     ai_mode: str
     vlm_ready: bool
     camera_status: str
+    camera_capture_enabled: bool = False
     worker_running: bool
     queue_depth: int

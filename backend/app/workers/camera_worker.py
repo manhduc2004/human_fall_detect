@@ -41,6 +41,9 @@ class CameraRuntimeWorker:
         self._settings = settings
         self._stage2_worker = stage2_worker
         self._stop_event = threading.Event()
+        self._capture_enabled = threading.Event()
+        if self._settings.CAMERA_AUTO_START:
+            self._capture_enabled.set()
         self._threads: list[threading.Thread] = []
 
         # Latest-frame-only slot
@@ -80,6 +83,44 @@ class CameraRuntimeWorker:
         self._threads = []
         self.running = False
 
+    @property
+    def is_capture_enabled(self) -> bool:
+        return self._capture_enabled.is_set()
+
+    def enable_capture(self) -> None:
+        """Start capturing from the camera after explicit user consent."""
+        self._start_ts = time.monotonic()
+        self._capture_enabled.set()
+        if self._settings.AI_MODE != "live":
+            with self._session_factory() as db:
+                cam = camera_service.get_primary_camera(db)
+                if cam:
+                    camera_service.update_camera_status(
+                        db,
+                        cam,
+                        CameraStatus.ONLINE,
+                        event_code="CAM_CONSENT_GRANTED",
+                        message="Người dùng đã cấp quyền bật camera (AI_MODE=mock).",
+                    )
+
+    def disable_capture(self) -> None:
+        """Stop capturing immediately and release camera hardware."""
+        self._capture_enabled.clear()
+        with self._frame_lock:
+            self._latest_frame = None
+            self._latest_annotated_frame = None
+        self.set_stage1_status(Stage1Status.NORMAL)
+        with self._session_factory() as db:
+            cam = camera_service.get_primary_camera(db)
+            if cam:
+                camera_service.update_camera_status(
+                    db,
+                    cam,
+                    CameraStatus.OFFLINE,
+                    event_code="CAM_STOPPED_BY_USER",
+                    message="Người dùng đã tắt camera.",
+                )
+
     def set_stage1_status(self, st: Stage1Status, *, broadcast: bool = True) -> None:
         if self.live_stage1_status == st:
             return
@@ -115,6 +156,11 @@ class CameraRuntimeWorker:
 
         last_hb = 0.0
         while not self._stop_event.is_set():
+            # Strictly wait until the user explicitly grants camera permission
+            if not self._capture_enabled.is_set():
+                self._stop_event.wait(0.25)
+                continue
+
             with self._session_factory() as db:
                 cam = camera_service.get_primary_camera(db)
                 if cam is None:
@@ -136,16 +182,17 @@ class CameraRuntimeWorker:
                             message="Không thể mở luồng camera trực tiếp.",
                         )
                 self._stop_event.wait(3.0)
-                with self._session_factory() as db:
-                    c = db.get(Camera, cam_id)
-                    if c and c.status == CameraStatus.OFFLINE:
-                        camera_service.update_camera_status(
-                            db,
-                            c,
-                            CameraStatus.RECONNECTING,
-                            event_code="CAM_RECONNECTING",
-                            message="Đang thử kết nối lại camera...",
-                        )
+                if self._capture_enabled.is_set():
+                    with self._session_factory() as db:
+                        c = db.get(Camera, cam_id)
+                        if c and c.status == CameraStatus.OFFLINE:
+                            camera_service.update_camera_status(
+                                db,
+                                c,
+                                CameraStatus.RECONNECTING,
+                                event_code="CAM_RECONNECTING",
+                                message="Đang thử kết nối lại camera...",
+                            )
                 continue
 
             with self._session_factory() as db:
@@ -160,7 +207,7 @@ class CameraRuntimeWorker:
                     )
 
             try:
-                while not self._stop_event.is_set():
+                while not self._stop_event.is_set() and self._capture_enabled.is_set():
                     ok, frame = cap.read()
                     if not ok:
                         with self._session_factory() as db:
@@ -216,6 +263,9 @@ class CameraRuntimeWorker:
         pending_snapshots: list[tuple[int, str, float | None, str, dict[str, Any]]] = []
 
         while not self._stop_event.is_set():
+            if not self._capture_enabled.is_set():
+                time.sleep(0.2)
+                continue
             with self._frame_lock:
                 if self._latest_frame is None or self._frame_seq == last_seq:
                     frame = None
@@ -376,6 +426,9 @@ class CameraRuntimeWorker:
             return
 
         while not self._stop_event.is_set():
+            if not self._capture_enabled.is_set():
+                time.sleep(0.2)
+                continue
             with self._frame_lock:
                 src_frame = self._latest_annotated_frame if self._latest_annotated_frame is not None else self._latest_frame
                 frame = src_frame.copy() if src_frame is not None else None

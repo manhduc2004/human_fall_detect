@@ -1,0 +1,18 @@
+# Override for running AI_MODE=live inside Docker with an NVIDIA GPU (RTSP camera or sample video).
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+services:
+  backend:
+    build:
+      args:
+        WITH_AI: "true"
+    environment:
+      AI_MODE: "live"
+      CAMERA_AUTO_START: "false"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

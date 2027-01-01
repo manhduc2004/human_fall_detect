@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Camera & AI
     E2E_ROOT: str = str(BACKEND_ROOT / "model_artifacts" / "fall_e2e_fullft")
     CAM_P01_G01_STREAM_URL: str = "0"
+    CAMERA_AUTO_START: bool = False
     CAMERA_HEARTBEAT_SECONDS: int = 5
     STAGE1_TIMEOUT_SECONDS: float = 8.0
     STAGE2_TIMEOUT_SECONDS: float = 12.0

@@ -328,3 +328,17 @@ async def nurse_execute_order(
         inc_dto = incident_service.serialize_incident(inc)
         await ws_manager.broadcast("incident.updated", inc_dto.model_dump(mode="json"))
     return order_dto
+
+
+@router.post("/camera/start")
+def nurse_start_camera() -> dict[str, object]:
+    """Start live camera capture ONLY after explicit user consent."""
+    camera_worker.enable_capture()
+    return {"capture_enabled": True}
+
+
+@router.post("/camera/stop")
+def nurse_stop_camera() -> dict[str, object]:
+    """Stop live camera capture and immediately release webcam/RTSP."""
+    camera_worker.disable_capture()
+    return {"capture_enabled": False}
