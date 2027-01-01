@@ -293,6 +293,23 @@ def acknowledge_incident(
     return inc
 
 
+def _resolve_target_doctor(db: Session, inc: Incident, doctor_id: str | None = None) -> User | None:
+    target_doctor: User | None = None
+    if doctor_id:
+        target_doctor = db.get(User, doctor_id)
+    else:
+        patient = db.get(Patient, inc.patient_id)
+        if patient and patient.primary_doctor_id:
+            target_doctor = db.get(User, patient.primary_doctor_id)
+        if target_doctor is None:
+            target_doctor = db.scalar(
+                select(User).where(User.role == UserRole.DOCTOR, User.is_active.is_(True)).limit(1)
+            )
+    if target_doctor is None or target_doctor.role != UserRole.DOCTOR:
+        return None
+    return target_doctor
+
+
 def verify_incident(
     db: Session,
     *,
@@ -340,17 +357,33 @@ def verify_incident(
             note=f"Lý do: {inc.false_alarm_reason}",
         )
     else:
-        next_status = WorkflowStatus.ACKNOWLEDGED if prev == WorkflowStatus.PENDING else prev
-        inc.workflow_status = next_status
+        target_doctor = _resolve_target_doctor(db, inc)
+        if target_doctor is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Không tìm thấy Bác sĩ hợp lệ để tự động chuyển ca.",
+            )
         inc.nurse_verified_fall = True
+        inc.workflow_status = WorkflowStatus.ESCALATED
+        inc.escalated_to_doctor_id = target_doctor.user_id
+        inc.escalated_at = now
         append_audit_log(
             db,
             incident_id=inc.incident_id,
             action=AuditAction.CONFIRMED_FALL,
             from_status=prev,
-            to_status=next_status,
+            to_status=WorkflowStatus.ESCALATED,
             actor=nurse,
             note=inc.nurse_note or "Điều dưỡng xác nhận ngã thực tế tại giường.",
+        )
+        append_audit_log(
+            db,
+            incident_id=inc.incident_id,
+            action=AuditAction.ESCALATED_TO_DOCTOR,
+            from_status=prev,
+            to_status=WorkflowStatus.ESCALATED,
+            actor=nurse,
+            note=f"Tự động chuyển {target_doctor.full_name} đánh giá sau khi xác nhận ngã.",
         )
 
     db.commit()
@@ -373,18 +406,8 @@ def escalate_incident(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy sự cố.")
 
     # Resolve target doctor and verify role == DOCTOR
-    target_doctor: User | None = None
-    if doctor_id:
-        target_doctor = db.get(User, doctor_id)
-    else:
-        patient = db.get(Patient, inc.patient_id)
-        if patient and patient.primary_doctor_id:
-            target_doctor = db.get(User, patient.primary_doctor_id)
-        if target_doctor is None:
-            target_doctor = db.scalar(
-                select(User).where(User.role == UserRole.DOCTOR, User.is_active.is_(True)).limit(1)
-            )
-    if target_doctor is None or target_doctor.role != UserRole.DOCTOR:
+    target_doctor = _resolve_target_doctor(db, inc, doctor_id=doctor_id)
+    if target_doctor is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Không tìm thấy Bác sĩ hợp lệ để chuyển ca.",

@@ -110,6 +110,8 @@ interface TelecareContextValue {
   // Live UI state
   soundEnabled: boolean;
   stage1Status: Stage1Status;
+  videoPaused: boolean;
+  videoStopReason: 'DETECTED' | 'EOF' | null;
   poseMode: PoseMode;
   streamSeconds: number;
   toasts: ToastItem[];
@@ -124,6 +126,7 @@ interface TelecareContextValue {
   openFalseAlarmModal: (incidentId: string, nurseNote?: string) => void;
   closeFalseAlarmModal: () => void;
   refreshData: () => Promise<void>;
+  setVideoStatus: (paused: boolean, reason: 'DETECTED' | 'EOF' | null) => void;
   loadPatientDetail: (patientRef: string) => Promise<PatientRecord | null>;
   loadIncidentAuditLogs: (incidentId: string) => Promise<IncidentAuditLogRecord[]>;
 
@@ -144,6 +147,7 @@ interface TelecareContextValue {
   nurseEscalate: (incidentId: string, nurseNote: string) => Promise<void>;
   nurseStartOrder: (orderId: string) => Promise<void>;
   nurseCompleteOrderAndResolve: (order: DoctorOrderRecord, executionNote: string) => Promise<void>;
+  nurseResetDemoLogs: () => Promise<void>;
 
   // Doctor actions
   doctorSubmitOrder: (
@@ -169,6 +173,8 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [stage1Status, setStage1Status] = useState<Stage1Status>('NORMAL');
+  const [videoPaused, setVideoPaused] = useState(false);
+  const [videoStopReason, setVideoStopReason] = useState<'DETECTED' | 'EOF' | null>(null);
   const [poseMode, setPoseMode] = useState<PoseMode>('NORMAL');
   const [streamSeconds, setStreamSeconds] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -321,6 +327,28 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
       if (type === 'camera.status') {
         const cam = data as unknown as PublicCamera;
         setView((prev) => ({ ...prev, cameras: [cam] }));
+      } else if (type === 'camera.video_status') {
+        const paused = Boolean(data.video_paused);
+        const reason = (data.reason as 'DETECTED' | 'EOF' | null) || null;
+        setVideoPaused(paused);
+        setVideoStopReason(reason);
+        if (paused && reason === 'DETECTED') {
+          addToast('Đã phát hiện ngã — tự động dừng video demo. Bấm "Bắt đầu lại" để chạy tiếp.', 'warning');
+        } else if (paused && reason === 'EOF') {
+          addToast('Video kiểm thử đã chạy hết 1 lượt. Bấm "Bắt đầu lại" để chạy lại.', 'info');
+        }
+      } else if (type === 'logs.cleared') {
+        setView((prev) => ({
+          ...prev,
+          incidents: [],
+          doctor_orders: [],
+          incident_audit_logs: [],
+        }));
+        setTimelineLogs([]);
+        setStage1Status('NORMAL');
+        setPoseMode('NORMAL');
+        setDrawerIncidentId(null);
+        addToast('Đã xóa toàn bộ log sự cố & ảnh snapshot demo.', 'info');
       } else if (type === 'stage1.status') {
         const st = data.stage1_status as Stage1Status;
         setStage1Status(st);
@@ -414,6 +442,18 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     () => view.incidents.filter((i) => i.workflow_status === 'PENDING').length,
     [view.incidents],
   );
+
+  // AL10: Repeat reminder every 30s while NURSE has unacknowledged PENDING alerts
+  useEffect(() => {
+    if (currentUser?.role !== 'NURSE' || pendingCount === 0) return;
+    const id = window.setInterval(() => {
+      if (soundEnabledRef.current) {
+        playDoubleBeep();
+      }
+      addToast(`Nhắc nhở: còn ${pendingCount} cảnh báo chưa tiếp nhận!`, 'danger');
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, [currentUser?.role, pendingCount, addToast]);
   const escalatedCount = useMemo(
     () => view.incidents.filter((i) => i.workflow_status === 'ESCALATED').length,
     [view.incidents],
@@ -527,6 +567,11 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     [fetchAllForRole, addToast],
   );
 
+  const setVideoStatus = useCallback((paused: boolean, reason: 'DETECTED' | 'EOF' | null) => {
+    setVideoPaused(paused);
+    setVideoStopReason(reason);
+  }, []);
+
   const logout = useCallback(() => {
     setStoredToken(null);
     setCurrentUser(null);
@@ -558,12 +603,15 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
           nurse_note: nurseNote,
         });
         await refreshData();
-        addToast('Đã lưu xác nhận ngã thực tế.', 'warning');
+        addToast(
+          `Đã xác nhận ngã và tự động chuyển ca cho ${primaryDoctor?.full_name || 'Bác sĩ'}.`,
+          'warning',
+        );
       } catch (err) {
         addToast(err instanceof Error ? err.message : 'Lỗi xác nhận ngã.', 'danger');
       }
     },
-    [refreshData, addToast],
+    [primaryDoctor, refreshData, addToast],
   );
 
   const openFalseAlarmModal = useCallback((incidentId: string, nurseNote = '') => {
@@ -643,6 +691,25 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     [refreshData, addToast],
   );
 
+  const nurseResetDemoLogs = useCallback(async () => {
+    try {
+      await apiClient.resetNurseDemoLogs();
+      setView((prev) => ({
+        ...prev,
+        incidents: [],
+        doctor_orders: [],
+        incident_audit_logs: [],
+      }));
+      setTimelineLogs([]);
+      setStage1Status('NORMAL');
+      setPoseMode('NORMAL');
+      setDrawerIncidentId(null);
+      addToast('Đã xóa toàn bộ log sự cố, y lệnh & ảnh snapshot demo.', 'success');
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : 'Lỗi xóa log demo.', 'danger');
+    }
+  }, [addToast]);
+
   // ---- DOCTOR ACTIONS ----
   const doctorSubmitOrder = useCallback(
     async (incidentId: string, assessmentNote: string, orderContent: string): Promise<boolean> => {
@@ -712,6 +779,8 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     openOrdersCount,
     soundEnabled,
     stage1Status,
+    videoPaused,
+    videoStopReason,
     poseMode,
     streamSeconds,
     toasts,
@@ -724,6 +793,7 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     openFalseAlarmModal,
     closeFalseAlarmModal,
     refreshData,
+    setVideoStatus,
     loadPatientDetail,
     loadIncidentAuditLogs,
     login,
@@ -735,6 +805,7 @@ export function TelecareProvider({ children }: { children: ReactNode }) {
     nurseEscalate,
     nurseStartOrder,
     nurseCompleteOrderAndResolve,
+    nurseResetDemoLogs,
     doctorSubmitOrder,
     doctorAppendOrderNote,
     doctorCancelOrder,

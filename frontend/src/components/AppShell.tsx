@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
@@ -14,10 +15,12 @@ import {
   Video,
   Volume2,
   VolumeX,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { CAMERA_BADGE, FALL_RISK_LABEL } from '../constants/status';
 import { useTelecare } from '../context/TelecareContext';
-import { formatVNTime } from '../utils/format';
+import { formatVNDateTime, formatVNTime } from '../utils/format';
 import { FalseAlarmModal } from './FalseAlarmModal';
 import { IncidentDetailDrawer } from './IncidentDetailDrawer';
 import { StatusBadge } from './StatusBadge';
@@ -33,8 +36,10 @@ interface MenuItem {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     currentUser,
+    wsConnected,
     room,
     bed,
     camera,
@@ -47,9 +52,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     logout,
   } = useTelecare();
 
+  const [nowText, setNowText] = useState(() => formatVNDateTime(new Date().toISOString()));
+  useEffect(() => {
+    const id = window.setInterval(() => setNowText(formatVNDateTime(new Date().toISOString())), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   if (!currentUser) return null;
 
   const isNurse = currentUser.role === 'NURSE';
+  const unreadAlerts = isNurse ? pendingCount : escalatedCount;
 
   // Exact 6 items for NURSE, exact 5 items for DOCTOR — zero admin/tech menus
   const nurseMenus: MenuItem[] = [
@@ -77,6 +89,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const menus = isNurse ? nurseMenus : doctorMenus;
   const riskMeta = FALL_RISK_LABEL[patient.fall_risk_level];
+  const activeMenu = menus.find((m) => location.pathname.startsWith(m.path.split('/:')[0]));
+  const breadcrumbLabel = activeMenu?.label || (isNurse ? 'Giám sát bệnh nhân' : 'Ca cần đánh giá');
 
   const handleLogout = () => {
     logout();
@@ -163,6 +177,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* TOP HEADER */}
         <header className="bg-white border-b border-[#DCE4EC] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 flex-wrap sticky top-0 z-20">
           <div className="min-w-0">
+            <div className="text-[11px] font-medium text-[#64748B] truncate">
+              {isNurse ? 'Điều dưỡng' : 'Bác sĩ'} /{' '}
+              <span className="text-[#0E7490] font-semibold">{breadcrumbLabel}</span>
+            </div>
             <div className="text-sm font-bold text-[#0F172A] truncate">
               {room.room_name} · {bed.bed_label} · {patient.patient_code} · {patient.full_name} (78t)
               {' · '}
@@ -171,17 +189,42 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </div>
             <div className="text-xs text-[#475569] truncate tabular-nums">
-              {room.building} · {room.floor} · {room.department} · Heartbeat:{' '}
-              <strong>{formatVNTime(camera.last_heartbeat_at)}</strong>
+              {room.building} · {room.floor} · {room.department} · {nowText} · Heartbeat:{' '}
+              <strong>{camera.last_heartbeat_at ? formatVNTime(camera.last_heartbeat_at) : '—'}</strong>
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                wsConnected
+                  ? 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]'
+                  : 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+              }`}
+              title="Trạng thái đồng bộ thời gian thực WebSocket"
+            >
+              {wsConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              <span>{wsConnected ? 'WS Online' : 'Mất kết nối WS'}</span>
+            </span>
             <StatusBadge meta={CAMERA_BADGE[camera.status]} />
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]">
               <Info className="w-3 h-3" />
               Dữ liệu demo
             </span>
+            <button
+              type="button"
+              onClick={() => navigate(isNurse ? '/nurse/alerts' : '/doctor/cases')}
+              className="relative inline-flex items-center justify-center p-1.5 rounded-lg border border-[#DCE4EC] bg-white hover:bg-slate-50 text-[#475569]"
+              title={isNurse ? 'Mở Trung tâm cảnh báo' : 'Mở Ca cần đánh giá'}
+              aria-label="Cảnh báo chưa xử lý"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadAlerts > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {unreadAlerts}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={toggleSound}
@@ -208,6 +251,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
+
+        {!wsConnected && (
+          <div className="bg-[#FEF2F2] border-b border-[#FECACA] px-4 sm:px-5 py-2 text-xs text-[#DC2626] font-medium flex items-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>
+              Mất kết nối đồng bộ thời gian thực tới backend — hệ thống đang tự thử kết nối lại.
+            </span>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-5 pb-20 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>

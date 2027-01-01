@@ -29,6 +29,7 @@ class Stage1Result:
     gate_reason: str = ""
     anchors: KinematicAnchors = field(default_factory=KinematicAnchors)
     keypoints_norm: list[list[float]] = field(default_factory=list)
+    bbox_norm: list[float] | None = None
 
 
 @dataclass

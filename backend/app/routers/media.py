@@ -50,6 +50,10 @@ def get_camera_capture_status(
     return {
         "capture_enabled": camera_worker.is_capture_enabled,
         "ai_mode": get_settings().AI_MODE,
+        "source_type": camera_worker.current_source_type,
+        "video_name": camera_worker.current_video_name,
+        "video_paused": camera_worker.video_paused,
+        "video_stop_reason": camera_worker.video_stop_reason,
     }
 
 

@@ -17,6 +17,7 @@ export function OrdersPage() {
 
   const [executionNotes, setExecutionNotes] = useState<Record<string, string>>({});
   const [doctorExtraNotes, setDoctorExtraNotes] = useState<Record<string, string>>({});
+  const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
 
   const isNurse = currentUser?.role === 'NURSE';
 
@@ -60,7 +61,7 @@ export function OrdersPage() {
             {!isNurse && ['ISSUED', 'IN_PROGRESS'].includes(ord.status) && (
               <button
                 type="button"
-                onClick={() => doctorCancelOrder(ord.order_id)}
+                onClick={() => setCancelOrderId(ord.order_id)}
                 className="px-3 py-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626] text-xs font-semibold hover:bg-red-100 transition"
               >
                 Hủy y lệnh (CANCELLED)
@@ -147,6 +148,44 @@ export function OrdersPage() {
       {view.doctor_orders.length === 0 && (
         <div className="bg-white border border-[#DCE4EC] rounded-2xl p-8 text-center text-xs text-[#64748B]">
           Chưa có y lệnh nào.
+        </div>
+      )}
+
+      {cancelOrderId && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4"
+          onClick={() => setCancelOrderId(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#DCE4EC] shadow-xl max-w-md w-full p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-[#0F172A]">Xác nhận hủy y lệnh</h3>
+            <p className="text-sm text-[#475569]">
+              Bạn chắc chắn muốn hủy y lệnh <strong className="font-mono text-xs">{cancelOrderId.slice(0, 8)}</strong>? Trạng thái sẽ chuyển sang <strong>CANCELLED</strong> và lưu nhật ký.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCancelOrderId(null)}
+                className="px-3.5 py-2 rounded-lg border border-[#DCE4EC] text-xs font-semibold text-[#475569] hover:bg-slate-50"
+              >
+                Không hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void doctorCancelOrder(cancelOrderId);
+                  setCancelOrderId(null);
+                }}
+                className="px-3.5 py-2 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-semibold"
+              >
+                Xác nhận hủy y lệnh
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

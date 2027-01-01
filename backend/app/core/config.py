@@ -64,6 +64,12 @@ class Settings(BaseSettings):
         d.mkdir(parents=True, exist_ok=True)
         return d
 
+    @property
+    def uploads_dir(self) -> Path:
+        d = self.storage_path / "uploads"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
 
 @lru_cache
 def get_settings() -> Settings:

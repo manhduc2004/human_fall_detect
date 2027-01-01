@@ -68,7 +68,7 @@ export class ApiError extends Error {
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
-  if (!headers.has('Content-Type') && init.body) {
+  if (!headers.has('Content-Type') && init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) {
@@ -210,15 +210,48 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
   getCameraCaptureStatus: () =>
-    apiFetch<{ capture_enabled: boolean; ai_mode: string }>('/api/camera/status'),
+    apiFetch<{
+      capture_enabled: boolean;
+      ai_mode: string;
+      source_type?: 'camera' | 'video' | null;
+      video_name?: string | null;
+      video_paused?: boolean;
+      video_stop_reason?: 'DETECTED' | 'EOF' | null;
+    }>('/api/camera/status'),
   startNurseCamera: () =>
-    apiFetch<{ capture_enabled: boolean }>('/api/nurse/camera/start', {
+    apiFetch<{ capture_enabled: boolean; source_type: string | null; video_name: string | null }>(
+      '/api/nurse/camera/start',
+      { method: 'POST' },
+    ),
+  uploadNurseTestVideo: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiFetch<{
+      capture_enabled: boolean;
+      source_type: string | null;
+      video_name: string | null;
+    }>('/api/nurse/camera/upload-video', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+  replayNurseTestVideo: () =>
+    apiFetch<{
+      capture_enabled: boolean;
+      source_type: string | null;
+      video_name: string | null;
+      video_paused: boolean;
+      video_stop_reason: string | null;
+    }>('/api/nurse/camera/replay-video', { method: 'POST' }),
+  resetNurseDemoLogs: () =>
+    apiFetch<{ ok: boolean; deleted: Record<string, number> }>('/api/nurse/demo/reset-logs', {
       method: 'POST',
     }),
   stopNurseCamera: () =>
-    apiFetch<{ capture_enabled: boolean }>('/api/nurse/camera/stop', {
-      method: 'POST',
-    }),
+    apiFetch<{ capture_enabled: boolean; source_type: string | null; video_name: string | null }>(
+      '/api/nurse/camera/stop',
+      { method: 'POST' },
+    ),
 
   // Doctor endpoints
   getDoctorOverview: () => apiFetch<DoctorOverviewDTO>('/api/doctor/overview'),

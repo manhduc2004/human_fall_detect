@@ -10,11 +10,12 @@ import { formatStreamOffset, formatVNDateTime } from '../../utils/format';
 export function DoctorCasesPage() {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
-  const { view, room, bed, patient, escalatedCount, doctorSubmitOrder } = useTelecare();
+  const { view, room, bed, patient, assignedNurse, escalatedCount, doctorSubmitOrder } = useTelecare();
 
   const [queueTab, setQueueTab] = useState<'ESCALATED' | 'ALL_REVIEWED'>('ESCALATED');
   const [assessmentNote, setAssessmentNote] = useState('');
   const [orderContent, setOrderContent] = useState('');
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const casesList = view.incidents.filter((i) =>
     queueTab === 'ESCALATED'
@@ -125,11 +126,18 @@ export function DoctorCasesPage() {
                   Ảnh snapshot sự kiện ({selectedCase.incident_id})
                 </div>
                 {snapshotSrc ? (
-                  <img
-                    src={snapshotSrc}
-                    alt="Snapshot sự kiện"
-                    className="w-full block bg-[#0F172A]"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setZoomOpen(true)}
+                    className="w-full block bg-[#0F172A] hover:opacity-95 transition"
+                    title="Bấm để phóng to ảnh bằng chứng"
+                  >
+                    <img
+                      src={snapshotSrc}
+                      alt="Snapshot sự kiện"
+                      className="w-full block bg-[#0F172A]"
+                    />
+                  </button>
                 ) : (
                   <div className="p-8 text-center text-xs text-[#64748B]">
                     Không có ảnh snapshot.
@@ -141,11 +149,7 @@ export function DoctorCasesPage() {
                 <div className="font-bold text-[#D97706]">Kết quả AI (tham khảo)</div>
                 <div className="text-xs text-[#0F172A]">
                   <strong>Stage 1:</strong>{' '}
-                  {STAGE1_BADGE[selectedCase.stage1_status]?.label}
-                  {selectedCase.rf_score != null
-                    ? ` (${Math.round(selectedCase.rf_score * 100)}%)`
-                    : ''}{' '}
-                  ·{' '}
+                  {STAGE1_BADGE[selectedCase.stage1_status]?.label} ·{' '}
                   <span className="tabular-nums">
                     {formatVNDateTime(selectedCase.detected_at)} (
                     {formatStreamOffset(selectedCase.stream_timestamp_ms / 1000)})
@@ -181,9 +185,15 @@ export function DoctorCasesPage() {
                     {patient.patient_code} · {patient.full_name} · 78 tuổi
                   </div>
                   <div className="text-xs text-[#475569] mt-1">
-                    {room.room_name} · {bed.bed_label} · Nguy cơ ngã:{' '}
-                    <strong className="text-[#DC2626]">Cao</strong>
+                    {room.building} · {room.floor} · {room.department} · {room.room_name} ·{' '}
+                    {bed.bed_label} · Nguy cơ ngã: <strong className="text-[#DC2626]">Cao</strong>
                   </div>
+                  {assignedNurse && (
+                    <div className="text-xs text-[#475569] mt-0.5">
+                      ĐD phụ trách: <strong>{assignedNurse.full_name}</strong>
+                      {assignedNurse.internal_ext ? ` · Máy lẻ ${assignedNurse.internal_ext}` : ''}
+                    </div>
+                  )}
                 </div>
                 <Link
                   to={`/doctor/patients/${patient.patient_code}`}
@@ -243,9 +253,23 @@ export function DoctorCasesPage() {
         </div>
       ) : (
         <div className="bg-white border border-[#DCE4EC] rounded-2xl p-10 text-center text-sm text-[#64748B]">
-          Hiện không có ca nào trong danh sách này. Dùng thanh{' '}
-          <strong>Kiểm thử nghiệm thu MVP</strong> ở mép dưới để giả lập ngã và chuyển ca cho Bác
-          sĩ.
+          Hiện không có ca nào trong danh sách này.
+        </div>
+      )}
+
+      {zoomOpen && snapshotSrc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4"
+          onClick={() => setZoomOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <img
+            src={snapshotSrc}
+            alt="Ảnh snapshot phóng to"
+            className="max-w-full max-h-[90vh] rounded-xl shadow-2xl border border-slate-700"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

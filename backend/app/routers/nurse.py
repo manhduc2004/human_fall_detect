@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from uuid import UUID
+from pathlib import Path
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
 
 from app.core.security import require_role
 from app.core.ws_manager import ws_manager
@@ -114,7 +117,7 @@ def nurse_monitor(db: Session = Depends(get_db)) -> NurseMonitorDTO:
     )
     timeline_logs = (
         audit_service.serialize_audit_logs(
-            db, incident_service.get_incident_audit_logs(db, timeline_target.incident_id)[-6:]
+            db, incident_service.get_incident_audit_logs(db, timeline_target.incident_id)[-12:]
         )
         if timeline_target
         else []
@@ -333,12 +336,88 @@ async def nurse_execute_order(
 @router.post("/camera/start")
 def nurse_start_camera() -> dict[str, object]:
     """Start live camera capture ONLY after explicit user consent."""
-    camera_worker.enable_capture()
-    return {"capture_enabled": True}
+    camera_worker.enable_capture(source_override=None, source_label=None)
+    return {"capture_enabled": True, "source_type": "camera", "video_name": None}
+
+
+ALLOWED_VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+MAX_UPLOAD_VIDEO_BYTES = 200 * 1024 * 1024  # 200 MB
+
+
+@router.post("/camera/upload-video")
+async def nurse_upload_test_video(file: UploadFile = File(...)) -> dict[str, object]:
+    """Accept a user-selected video file, run it through Stage 1 (RF_PLUS_GATE) + Stage 2 AI,
+    and automatically delete the temporary file when stopped or replaced."""
+    original_name = Path(file.filename or "video.mp4").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in ALLOWED_VIDEO_EXTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Định dạng không hỗ trợ ({ext}). Chỉ nhận: .mp4, .avi, .mov, .mkv, .webm.",
+        )
+
+    uploads_dir = get_settings().uploads_dir.resolve()
+    temp_path = uploads_dir / f"upload_{uuid4().hex[:10]}{ext}"
+    total = 0
+    try:
+        with temp_path.open("wb") as out:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_UPLOAD_VIDEO_BYTES:
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail="File video vượt quá giới hạn 200 MB.",
+                    )
+                out.write(chunk)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+    finally:
+        await file.close()
+
+    camera_worker.enable_capture(
+        source_override=str(temp_path),
+        source_label=original_name,
+        temp_video_path=temp_path,
+    )
+    return {"capture_enabled": True, "source_type": "video", "video_name": original_name}
+
+
+@router.post("/camera/replay-video")
+def nurse_replay_test_video() -> dict[str, object]:
+    """Replay the currently loaded uploaded video from the beginning."""
+    ok = camera_worker.replay_video()
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không có video kiểm thử đang nạp để phát lại.",
+        )
+    return {
+        "capture_enabled": True,
+        "source_type": "video",
+        "video_name": camera_worker.current_video_name,
+        "video_paused": False,
+        "video_stop_reason": None,
+    }
 
 
 @router.post("/camera/stop")
 def nurse_stop_camera() -> dict[str, object]:
-    """Stop live camera capture and immediately release webcam/RTSP."""
+    """Stop live camera/video capture and immediately release webcam/RTSP."""
     camera_worker.disable_capture()
-    return {"capture_enabled": False}
+    return {"capture_enabled": False, "source_type": None, "video_name": None}
+
+
+@router.post("/demo/reset-logs")
+async def nurse_reset_demo_logs() -> dict[str, object]:
+    """Clear runtime incidents, orders, audit logs, pipeline logs & snapshots (demo reset)."""
+    from app.db.enums import Stage1Status
+    from app.db.reset_demo import reset_runtime_demo_data
+
+    stats = reset_runtime_demo_data()
+    camera_worker.set_stage1_status(Stage1Status.NORMAL)
+    await ws_manager.broadcast("logs.cleared", stats)
+    return {"ok": True, "deleted": stats}

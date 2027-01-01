@@ -388,7 +388,7 @@ def test_9_e2e_workflow_and_persistence(client: TestClient, test_db_factory):
     assert r1.status_code == 200
     assert r1.json()["workflow_status"] == "ACKNOWLEDGED"
 
-    # Nurse confirms fall
+    # Nurse confirms fall -> automatically escalates to primary Doctor
     r2 = client.post(
         f"/api/nurse/incidents/{inc_id}/verify",
         headers=_auth_header(nurse_token),
@@ -396,15 +396,8 @@ def test_9_e2e_workflow_and_persistence(client: TestClient, test_db_factory):
     )
     assert r2.status_code == 200
     assert r2.json()["nurse_verified_fall"] is True
-
-    # Nurse escalates to Doctor
-    r3 = client.post(
-        f"/api/nurse/incidents/{inc_id}/escalate",
-        headers=_auth_header(nurse_token),
-        json={"nurse_note": "Chuyển BS. Minh kiểm tra thêm"},
-    )
-    assert r3.status_code == 200
-    assert r3.json()["workflow_status"] == "ESCALATED"
+    assert r2.json()["workflow_status"] == "ESCALATED"
+    assert r2.json()["escalated_to_doctor_id"] is not None
 
     # Doctor sees escalated case and issues order
     cases = client.get("/api/doctor/cases", headers=_auth_header(doctor_token))
